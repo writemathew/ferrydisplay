@@ -6,6 +6,8 @@
 // into the space above the tabs.
 #if BOARD_NATIVE
 NCanvas NC;
+// declared up here: a hand-written prototype stops the IDE generating one, so it must come before the first use (2026-12-08)
+static String fitN(const String& s, const AAFont& f, int w);
 HitArea hits[40]; int nHits = 0;
 static int16_t nameBox[12][4]; static int nNames = 0;              // map labels placed this frame: boat names avoid them (2026-12-08)
 static void nameReserve(float cx, float baseY, int w) { if (nNames < 12) { nameBox[nNames][0] = cx; nameBox[nNames][1] = baseY; nameBox[nNames][2] = w; nNames++; } }
@@ -419,7 +421,6 @@ time_t crossing(int body, double h0, time_t t0, time_t t1, bool up) {
 }
 static time_t localMidnight() { time_t now = time(nullptr); struct tm lt; localtime_r(&now, &lt); lt.tm_hour = lt.tm_min = lt.tm_sec = 0; return mktime(&lt); }
 static String hmShort(time_t t) { return t ? hm12t(t) : String("\xE2\x80\x93"); }
-static String fitN(const String& s, const AAFont& f, int w);
 static void infoRow(int x, int w, int y, const String& k, const String& v) {   // value never runs into the label (2026-12-08)
   int kw = NC.text(x, y, k, NF_R13, C_DIM);
   NC.text(x + w, y, fitN(v, NF_S13, w - kw - 10), NF_S13, C_TEXT, 'r');
