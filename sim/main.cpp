@@ -34,9 +34,14 @@ int main(){
   wx.nQ=0; wxOk=true;
   rd.nHours=4; for(int h=0;h<4;h++){ rd.hourTime[h]="x"; for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd.rain[h][j][i]= (i+h*2>4 && i+h*2<8 && j<5)?0.05f:0; rd.cloud[h][j][i]=(i>3)?80:20; rd.wind[h][j][i]=6+i*1.2f; rd.wdir[h][j][i]=190+j*4; } }
 #if BOARD_NATIVE
-  for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd.temp[h][j][i]=38+i*1.6f+(8-j)*0.8f+6*expf(-((i-7)*(i-7)+(j-5)*(j-5))/6.0f); rd.wind[h][j][i]=4+ (j<4? (4-j)*4.5f:0) + i*0.9f; }
+  for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd.temp[h][j][i]=38+i*1.6f+(8-j)*0.8f+6*expf(-((i-7)*(i-7)+(j-5)*(j-5))/6.0f); rd.wind[h][j][i]=4+ (j<4? (4-j)*4.5f:0) + i*0.9f; rd.wdir[h][j][i]=200+j*14+i*7; }
   for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd.aqi[j][i]=22+i*5+ 70*expf(-((i-8)*(i-8)+(j-6)*(j-6))/5.0f); rd.sst[j][i]=47+j*0.6f+(i>6?1.5f:0); }
-  rd2=rd; rd2Ok=true; extrasOk=true; for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd2.rain[h][j][i]=(abs(i-6+h)<2 && j>2 && j<7)?(j==4?0.25f:0.08f):0; rd2.cloud[h][j][i]=(i<5)?85:30; }
+  rd2=rd; rd2Ok=true; extrasOk=true;
+  { wx.nD=10; wx.aqiNow=38; const char* dd[10]={"2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09"};
+    int cd[10]={61,3,80,2,63,61,3,1,0,61}; float hi[10]={47,44,49,46,48,45,43,42,44,46}, lo[10]={39,36,41,38,40,37,33,31,34,38}, pp[10]={70,20,85,10,90,60,15,5,0,55};
+    for(int i=0;i<10;i++){ wx.dDate[i]=dd[i]; wx.dCode[i]=cd[i]; wx.dHi[i]=hi[i]; wx.dLo[i]=lo[i]; wx.dPop[i]=pp[i]; wx.dRain[i]=pp[i]/180.0f; wx.dWind[i]=8+i%4*3; wx.dGust[i]=16+i%4*5; wx.dWdir[i]=200+i*10; wx.dUv[i]=1+i%3; }
+    const char* sr[3]={"7:36a","7:37a","7:38a"}; const char* ss[3]={"4:20p","4:19p","4:19p"}; float aq[3]={38,64,22};
+    for(int i=0;i<3;i++){ wx.dRise[i]=sr[i]; wx.dSet[i]=ss[i]; wx.dAqi[i]=aq[i]; } } for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd2.rain[h][j][i]=(abs(i-6+h)<2 && j>2 && j<7)?(j==4?0.25f:0.08f):0; rd2.cloud[h][j][i]=(i<5)?85:30; }
 #endif
   rdOk=true;
   hs.theme="A steady day for conversations that matter at home"; hs.keywords="Patience, warmth"; hs.love=80; hs.career=60; hs.health=70; hs.money=40;
@@ -81,6 +86,8 @@ int main(){
     { Boat keep0=boats[0], keep2=boats[2]; boats[0]={"Wenatchee",47.6229f,-122.5080f,250,false}; boats[2]={"Tacoma",47.6225f,-122.5070f,250,false}; boats[0].late=-1; boats[2].late=-1; page=0; fView=4; boatCard=-1; nativeDraw(0); display.savePPM(OUT_PREFIX "n_ferry_dock.ppm"); boats[0]=keep0; boats[2]=keep2; }
     page=0; fView=4; boatCard=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tacoma.ppm"); boatCard=20; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tillikum.ppm"); boatCard=-1;
     { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; nCal=0; calOk=true; page=4; nativeDraw(4); display.savePPM(OUT_PREFIX "n_cal_little.ppm"); sim_now=keep; nudgeDay=-1; }
+    rainLayer=2; page=3; nativeDraw(3); display.savePPM(OUT_PREFIX "n_wind.ppm"); rainLayer=1; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_temp_wide.ppm"); rainZoom=0; rainLayer=0;
+    page=2; fcView=1; nativeDraw(2); display.savePPM(OUT_PREFIX "n_forecast3.ppm"); fcView=0;
     page=3; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_rain_wide.ppm"); rainZoom=0;
     for(int L=1;L<5;L++){ rainLayer=L; nativeDraw(3); display.savePPM((String(OUT_PREFIX "n_layer")+L+".ppm").c_str()); } rainLayer=0;
     managerOn=true; mgrCursor=2; render(drawPageManager,false,true); display.savePPM(OUT_PREFIX "n_mgr.ppm"); managerOn=false; page=0;

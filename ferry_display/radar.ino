@@ -214,14 +214,32 @@ static bool fetchCurrentGrid(const char* base, const char* var, float lat0, floa
   return n == RGX * RGY;
 }
 uint32_t extrasMs = 0;
-bool fetchLayerExtras() {                                       // every hour, both zooms
+bool fetchLayerExtras() {                                       // every hour: water grids (both zooms) + air quality at home
   if (extrasMs && millis() - extrasMs < 3600000UL) return true;
-  const char* AQ = "https://air-quality-api.open-meteo.com/v1/air-quality", *MA = "https://marine-api.open-meteo.com/v1/marine";
-  bool a = fetchCurrentGrid(AQ, "us_aqi", R_LAT0, R_LAT1, R_LON0, R_LON1, rd.aqi, false);
+  const char* MA = "https://marine-api.open-meteo.com/v1/marine";
   bool b = fetchCurrentGrid(MA, "sea_surface_temperature", R_LAT0, R_LAT1, R_LON0, R_LON1, rd.sst, true);
-  bool c = fetchCurrentGrid(AQ, "us_aqi", R2_LAT0, R2_LAT1, R2_LON0, R2_LON1, rd2.aqi, false);
   bool d = fetchCurrentGrid(MA, "sea_surface_temperature", R2_LAT0, R2_LAT1, R2_LON0, R2_LON1, rd2.sst, true);
-  extrasOk = a && b; if (a && b && c && d) extrasMs = millis();
-  return a && b;
+  bool a = fetchHomeAqi();                                      // AIR left the map for the forecast page (Mat, 2026-12-08)
+  extrasOk = b; if (a && b && d) extrasMs = millis();
+  return b;
+}
+// Air quality at home: now, and each day's highest hourly US AQI for 3 days (forecast page).
+bool fetchHomeAqi() {
+  String url = String("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=") + String(HOME_LAT, 4) + "&longitude=" + String(HOME_LON, 4) +
+               "&current=us_aqi&hourly=us_aqi&forecast_days=3&timezone=America%2FLos_Angeles";
+  int code = 0; String body = netGet(url, "", "", 15000, &code);
+  Serial.printf("GET air quality -> %d, %d bytes\n", code, body.length());
+  if (body.isEmpty()) return false;
+  String cur = jsonSection(body, "current"), hourly = jsonSection(body, "hourly");
+  wx.aqiNow = jsonNum(cur, "us_aqi");
+  static String t[72], v[72]; int n = jsonArr(hourly, "time", t, 72); jsonArr(hourly, "us_aqi", v, 72);
+  for (int d = 0; d < 3; d++) wx.dAqi[d] = NAN;
+  if (n == 0) return !isnan(wx.aqiNow);
+  for (int i = 0; i < n; i++) {                                // hourly from local midnight today: 24 per day
+    float x = numOrNan(v[i]); if (isnan(x)) continue;
+    int d = min(2, i / 24);
+    if (isnan(wx.dAqi[d]) || x > wx.dAqi[d]) wx.dAqi[d] = x;
+  }
+  return true;
 }
 #endif

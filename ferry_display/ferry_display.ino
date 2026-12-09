@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.8.1"
+#define FW_VERSION "1.9.0"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -142,6 +142,7 @@ RadarData rd; bool rdOk = false;
 // Zoomed-out (Puget Sound) box for the P4 rain map; matches the 'region' view in tools/genwsfmaps.py (Mat, 2026-12-08).
 const float R2_LAT0 = 48.95, R2_LAT1 = 46.95, R2_LON0 = -124.75, R2_LON1 = -120.775;   // = 124.75 W + 525 px / 132.074 px per degree
 bool extrasOk = false;                                              // air + water layers loaded
+int fcView = 0;                                                     // forecast page: 0 today, 1 three days + 10-day outlook
 int boatCard = -1; uint32_t boatCardMs = 0; int tapVessel[8];          // boat card open (VESSELS index), boats tapped this frame
 RadarData rd2; bool rd2Ok = false; int rainZoom = 0; int rainLayer = 0;   // layer: 0 rain, 1 temp, 2 wind, 3 air, 4 water            // zoomed-out rain map: 0 Kitsap, 1 Puget Sound
 #endif
@@ -476,7 +477,14 @@ String schedSigA() {
   for (int i = 0; i < nSchedB; i++) s += schedB[i].time + String(schedB[i].cars) + (schedB[i].cancelled ? "x" : "");
   return s;
 }
-String weatherSigA() { return weatherSignature() + clockSig(5) + indoorText(); }
+String weatherSigA() {
+  String s = weatherSignature() + clockSig(5) + indoorText();
+#if BOARD_NATIVE
+  s += String(fcView) + String(wx.nD) + String(wx.aqiNow);         // forecast view + daily data
+  for (int i = 0; i < wx.nD; i++) s += String(wx.dHi[i]) + wx.dCode[i];
+#endif
+  return s;
+}
 String radarSigA() { return radarSignature() + clockSig(10); }
 String calSigA() {
   String s = clockSig(30) + String(calOk ? 1 : 0);
@@ -637,7 +645,7 @@ void runTasks() {
 }
 
 // ---------- input ----------
-enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR };
+enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW };
 int evArg = 0;                                   // EV_GOTO: page, EV_ROUTE: route, EV_HOUR: rain hour, EV_PICK: manager row (touch boards)
 bool anyKeyDown() {
   return digitalRead(KEY_HOME) == LOW || digitalRead(KEY_EXIT) == LOW || digitalRead(KEY_PREV) == LOW ||
@@ -684,6 +692,7 @@ int actionEvent(int act) {
   if (act >= HA_BOAT0 && act < HA_BOAT0 + 8) { evArg = tapVessel[act - HA_BOAT0]; return evArg >= 0 ? EV_BOAT : EV_NONE; }
   if (act == HA_CARDX) return EV_CARDX;
   if (act == HA_GEAR) return EV_GEAR;
+  if (act == HA_FCVIEW0 || act == HA_FCVIEW0 + 1) { evArg = act - HA_FCVIEW0; return EV_FCVIEW; }
   if (act >= HA_ROW0 && act < HA_ROW0 + NPG) { evArg = act - HA_ROW0; return EV_PICK; }
   switch (act) {
     case HA_VOICE: return EV_OK;
@@ -722,6 +731,9 @@ int touchEvent() {
     if (st != 1 || tLongSent) return EV_NONE;
     int dx = tx1 - tx0, dy = ty1 - ty0;
     if (abs(dx) > 80 && abs(dx) > abs(dy) * 2 && !managerOn) return dx < 0 ? EV_NEXT : EV_PREV;   // swipe
+    if (page == 2 && !managerOn && ty0 < TAB_Y && abs(dy) > 60 && abs(dy) > abs(dx) * 3 / 2) {   // forecast: today <-> 3 days
+      int v = dy < 0 ? 1 : 0; if (v == fcView) return EV_NONE; evArg = v; return EV_FCVIEW;
+    }
     if (page == 0 && !managerOn && fView >= 0 && ty0 < TAB_Y && abs(dy) > 60 && abs(dy) > abs(dx) * 3 / 2) {   // ferry map: next route
       int v = fView + (dy < 0 ? 1 : -1); if (v < 0 || v >= WSF_NROUTES) return EV_NONE; evArg = v; return EV_FVIEW;
     }
@@ -945,6 +957,7 @@ void uiStep(bool nested) {
     else if (ev == EV_RLAYER) { if (evArg != rainLayer) { rainLayer = evArg; pendingDraw = true; drawAt = millis(); } }
     else if (ev == EV_BOAT) { boatCard = evArg; boatCardMs = millis(); pendingDraw = true; drawAt = millis(); }
     else if (ev == EV_CARDX) { boatCard = -1; pendingDraw = true; drawAt = millis(); }
+    else if (ev == EV_FCVIEW) { fcView = evArg; pendingDraw = true; drawAt = millis(); }
     else if (ev == EV_GEAR) { pendingDraw = false; enterManager(); }          // settings gear (Mat, 2026-12-08): the page manager
 #endif
     else if (ev == EV_ROUTE) {

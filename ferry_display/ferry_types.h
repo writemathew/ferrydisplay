@@ -22,6 +22,9 @@ struct WeatherData {
   float hi, lo, rainToday;        // today's forecast high/low (F) and total rain (in)
   int nH; String hTime[12]; float hTemp[12], hPop[12]; int hCode[12];   // next 12 hours
   int nQ; String qTime[8]; float qRain[8];               // next 2 hours in 15-min steps (in)
+  // P4 forecast, 3-day view + 10-day outlook (Mat, 2026-12-08). Wind in kt, rain in inches, AQI = daily max US AQI
+  int nD; String dDate[10]; int dCode[10], dWdir[10]; float dHi[10], dLo[10], dPop[10], dRain[10], dWind[10], dGust[10], dUv[10];
+  String dRise[3], dSet[3]; float dAqi[3] = {NAN, NAN, NAN}, aqiNow = NAN;
 };
 
 // Kitsap rain/cloud page: Open-Meteo model values on a 12 x 9 grid, now and the next 3 hours.

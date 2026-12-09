@@ -278,7 +278,66 @@ static void drawSailingsN() {
 }
 
 // ---------- weather ----------
+// ---------- forecast helpers (P4, Mat 2026-12-08) ----------
+static uint16_t aqiCol(float a) { return a <= 50 ? NB_RGB(0x3C, 0xC4, 0x8A) : a <= 100 ? NB_RGB(0xF5, 0xD5, 0x47) : a <= 150 ? NB_RGB(0xF5, 0x9A, 0x3B) : a <= 200 ? NB_RGB(0xE2, 0x45, 0x6B) : NB_RGB(0xA6, 0x4A, 0xE0); }
+static const char* aqiWord(float a) { return a <= 50 ? "Good" : a <= 100 ? "Moderate" : a <= 150 ? "Unhealthy for some" : a <= 200 ? "Unhealthy" : "Very unhealthy"; }
+static const char* uvWord(float u) { return u < 3 ? "low" : u < 6 ? "moderate" : u < 8 ? "high" : u < 11 ? "very high" : "extreme"; }
+static void fcRail(int cur) {                                     // two dots, like the ferry routes: swipe up / down
+  NC.rrect(776, HDR_H + 150, 18, 40, 9, C_BAR);
+  for (int i = 0; i < 2; i++) NC.disc(785, HDR_H + 161 + i * 18, i == cur ? 5 : 3, i == cur ? C_ACCENT : C_FAINT);
+}
+static String dayName(const String& iso, int i) {                 // "2026-12-09" -> TODAY / TOMORROW / WED 9
+  if (i == 0) return "TODAY"; if (i == 1) return "TOMORROW";
+  int y = iso.substring(0, 4).toInt(), m = iso.substring(5, 7).toInt(), d = iso.substring(8, 10).toInt();
+  const char* wd[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  return String(wd[weekdayFromDays(daysFromCivil(y, m, d))]) + " " + d;
+}
+static void drawForecast3N() {
+  WeatherData& w = wx;
+  header(String("FORECAST  \xC2\xB7  3 DAYS  \xC2\xB7  ") + LOC_NAME);
+  if (w.nD < 3) { NC.text(400, 240, "Waiting for the daily forecast\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); fcRail(1); return; }
+  const int CW = 248;
+  for (int k = 0; k < 3; k++) {
+    int x0 = 24 + k * CW, iw = CW - 22;
+    if (k) NC.vline(x0 - 11, HDR_H + 14, 290, C_RULE);
+    labelC(x0, 66, dayName(w.dDate[k], k), k == 0 ? C_ACCENT : C_DIM, 'l');
+    iconN(wmoKind(w.dCode[k], false), x0 + 26, 102, 52);
+    int hw = NC.text(x0 + 62, 116, String((int)roundf(w.dHi[k])) + "\xC2\xB0", NF_D40, C_TEXT);
+    NC.text(x0 + 62 + hw + 6, 116, String("/ ") + (int)roundf(w.dLo[k]) + "\xC2\xB0", NF_M22, C_DIM);
+    String cond = wmoText(w.dCode[k]); cond.toLowerCase(); if (cond.length()) cond.setCharAt(0, toupper(cond.charAt(0)));
+    NC.text(x0, 148, fitN(cond, NF_R16, iw), NF_R16, C_SOFT);
+    infoRow(x0, iw, 178, "Rain", String((int)roundf(w.dPop[k])) + "%  \xC2\xB7  " + String(w.dRain[k], 2) + " in");
+    infoRow(x0, iw, 200, "Wind", String((int)roundf(w.dWind[k])) + " kt " + compass(w.dWdir[k]) + "  \xC2\xB7  " + (int)roundf(w.dWind[k] * 1.151f) + " mph");
+    infoRow(x0, iw, 222, "Gusts", String((int)roundf(w.dGust[k])) + " kt  \xC2\xB7  " + (int)roundf(w.dGust[k] * 1.151f) + " mph");
+    if (isnan(w.dAqi[k])) infoRow(x0, iw, 244, "Air", "\xE2\x80\x93");
+    else { String av = String((int)roundf(w.dAqi[k])) + " " + aqiWord(w.dAqi[k]); int vw = NC.width(NF_S13, av);
+      infoRow(x0, iw, 244, "Air", av); NC.disc(x0 + iw - vw - 10, 239, 4, aqiCol(w.dAqi[k])); }
+    infoRow(x0, iw, 266, "UV", isnan(w.dUv[k]) ? String("\xE2\x80\x93") : String((int)roundf(w.dUv[k])) + "  " + uvWord(w.dUv[k]));
+    infoRow(x0, iw, 288, "Sun", w.dRise[k] + " \xE2\x80\x93 " + w.dSet[k]);
+  }
+  // the nod to 10 days: days 4-10, a range bar each on a shared scale
+  NC.hline(24, 768, 304, C_RULE);
+  label(24, 326, "DAYS 4\xE2\x80\x9310");
+  float mn = 1e9, mx = -1e9; for (int i = 3; i < w.nD; i++) { mn = min(mn, w.dLo[i]); mx = max(mx, w.dHi[i]); }
+  int nd = w.nD - 3, colW = (744 - 120) / max(1, nd);
+  for (int i = 3; i < w.nD; i++) {
+    int cx = 24 + 120 + (i - 3) * colW + colW / 2;
+    labelC(cx, 326, dayName(w.dDate[i], i).substring(0, 3), C_DIM, 'm');
+    iconN(wmoKind(w.dCode[i], false), cx, 352, 26);
+    const int BY0 = 372, BH = 34;                                  // vertical range bar: low to high on the shared scale
+    float t0 = (w.dLo[i] - mn) / max(1.0f, mx - mn), t1 = (w.dHi[i] - mn) / max(1.0f, mx - mn);
+    NC.rrect(cx - 3, BY0, 6, BH, 3, C_RULE);
+    int ya = BY0 + BH - (int)(t1 * BH), yb = BY0 + BH - (int)(t0 * BH); NC.rrect(cx - 3, ya, 6, max(6, yb - ya), 3, C_ACCENT);
+    NC.text(cx + 10, ya + 8, String((int)roundf(w.dHi[i])) + "\xC2\xB0", NF_L12, C_TEXT, 'l');
+    NC.text(cx + 10, yb + 2, String((int)roundf(w.dLo[i])) + "\xC2\xB0", NF_L12, C_DIM, 'l');
+    if (w.dPop[i] >= 30) NC.text(cx, 424, String((int)roundf(w.dPop[i])) + "%", NF_L12, C_RAIN, 'm');
+  }
+  NC.rrect(24, 396, 96, 22, 11, C_BAR); NC.text(36, 411, "\xE2\x86\x91 Today", NF_R13, C_DIM);
+  hit(20, 390, 104, 34, HA_FCVIEW0);
+  fcRail(1);
+}
 static void drawWeatherN() {
+  if (fcView == 1) { drawForecast3N(); return; }
   WeatherData& w = wx;
   header(String("FORECAST  \xC2\xB7  ") + LOC_NAME);
   if (w.nowTime.length() == 0 || isnan(w.temp)) { NC.text(400, 240, "Waiting for weather\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); return; }
@@ -302,17 +361,24 @@ static void drawWeatherN() {
     NC.text(cx, 290, String((int)roundf(w.hTemp[i])) + "\xC2\xB0", NF_M22, C_TEXT, 'm');
     if (!isnan(w.hPop[i])) NC.text(cx, 309, String((int)roundf(w.hPop[i])) + "%", NF_L12, C_RAIN, 'm');
   }
-  const char* lab[3] = {"HUMIDITY", "WIND", "PRESSURE"};
-  String val[3] = {isnan(w.humidity) ? String("\xE2\x80\x93") : String((int)roundf(w.humidity)) + "%",
-                   isnan(w.wind) ? String("\xE2\x80\x93") : String((int)roundf(w.wind)) + " mph " + compass(w.windDir),
-                   String(w.pressHpa * 0.02953f, 2) + " inHg"};
-  for (int i = 0; i < 3; i++) {
-    int x0 = 24 + i * 260;
-    label(x0, 348, lab[i]);
-    int vw = NC.text(x0, 380, val[i], NF_M22, C_TEXT);
+  // bottom row: humidity, wind, pressure, air quality (AQI moved here from the map, Mat 2026-12-08)
+  const char* lab[4] = {"HUMIDITY", "WIND", "PRESSURE", "AIR QUALITY"};
+  String val[4] = {isnan(w.humidity) ? String("\xE2\x80\x93") : String((int)roundf(w.humidity)) + "%",
+                   isnan(w.wind) ? String("\xE2\x80\x93") : String((int)roundf(w.wind * 0.869f)) + " kt " + compass(w.windDir),
+                   String(w.pressHpa * 0.02953f, 2) + " in",
+                   isnan(w.aqiNow) ? String("\xE2\x80\x93") : String((int)roundf(w.aqiNow))};
+  for (int i = 0; i < 4; i++) {
+    int x0 = 24 + i * 192;
+    label(x0, 344, lab[i]);
+    int vw = NC.text(x0, 374, val[i], NF_M22, C_TEXT);
+    if (i == 1 && !isnan(w.wind)) NC.text(x0, 396, String((int)roundf(w.wind)) + " mph", NF_R13, C_DIM);
     if (i == 2 && !isnan(w.pressTrend) && fabsf(w.pressTrend) >= 1.0f)
-      NC.text(x0 + vw + 8, 380, w.pressTrend < 0 ? "\xE2\x86\x93" : "\xE2\x86\x91", NF_M22, C_LATE);
+      NC.text(x0 + vw + 8, 374, w.pressTrend < 0 ? "\xE2\x86\x93" : "\xE2\x86\x91", NF_M22, C_LATE);
+    if (i == 3 && !isnan(w.aqiNow)) { NC.disc(x0 + vw + 14, 366, 6, aqiCol(w.aqiNow)); NC.text(x0, 396, aqiWord(w.aqiNow), NF_R13, C_DIM); }
   }
+  fcRail(0);
+  NC.rrect(560, 408, 212, 22, 11, C_BAR); NC.text(572, 423, "\xE2\x86\x93 3 days \xC2\xB7 10-day outlook", NF_R13, C_DIM);
+  hit(556, 402, 220, 32, HA_FCVIEW0 + 1);
 }
 
 // ---------- sun and moon (rise/set by altitude, about +-2 min) ----------
@@ -630,16 +696,91 @@ static LScale layerScale(int layer, RadarData& r, int h) {
   float lo = floorf(mn / round_) * round_, hi = ceilf(mx / round_) * round_;
   if (hi - lo < minSpan) { float c = (lo + hi) / 2; lo = floorf((c - minSpan / 2) / round_) * round_; hi = lo + minSpan; }
   if (layer == 2 && lo < 0) { hi -= lo; lo = 0; }
-  if (layer == 1) return {lo, hi, 2, COL_TEMP, 7, "\xC2\xB0" "F"};
+  if (layer == 1) { lo = floorf((mn - 4) / 5) * 5; hi = ceilf((mx + 4) / 5) * 5; return {lo, hi, 2, COL_TEMP, 7, "\xC2\xB0" "F"}; }   // a window of the fixed scale
   if (layer == 2) return {lo, hi, 2, COL_WIND, 7, "kt / mph"};
   return {lo, hi, 0.5f, COL_WATER, 5, "\xC2\xB0" "F"};
 }
 // Smooth gradient, no band lines (Mat, 2026-12-08: "no lines in the bands, maybe a steeper gradient").
 // The S-curve pushes values away from the middle so neighbouring areas differ more in colour.
+// Temperature uses one fixed scale every day, like a TV weather map (Mat, 2026-12-08: "reserve deep red for the hottest
+// days on record, make the colour tone more universal"). Deep red starts at 100 F; the Seattle record is 108 F (June 2021).
+struct TStop { float f; uint32_t rgb; };
+static const TStop TEMP_ABS[] = {{0, 0x6B2FB3}, {15, 0x3F51E0}, {28, 0x3A8DF0}, {36, 0x2FC0E0}, {44, 0x2EC4A0}, {52, 0x6CD06A},
+                                 {60, 0xC3DC4A}, {68, 0xF2D64B}, {76, 0xF5A93B}, {86, 0xEF6B32}, {96, 0xD93A2F}, {105, 0x8E1022}};
+static uint16_t tempCol(float f) {
+  const int n = sizeof(TEMP_ABS) / sizeof(TEMP_ABS[0]);
+  if (f <= TEMP_ABS[0].f) f = TEMP_ABS[0].f; if (f >= TEMP_ABS[n - 1].f) f = TEMP_ABS[n - 1].f;
+  int i = 1; while (i < n - 1 && f > TEMP_ABS[i].f) i++;
+  float t = (f - TEMP_ABS[i - 1].f) / (TEMP_ABS[i].f - TEMP_ABS[i - 1].f); uint32_t c[2] = {TEMP_ABS[i - 1].rgb, TEMP_ABS[i].rgb};
+  return colAt(c, 2, t);
+}
 static inline uint16_t layerCol(const LScale& s, float v) {
+  if (s.c == COL_TEMP) return tempCol(v);
   float t = constrain((v - s.lo) / (s.hi - s.lo), 0.0f, 1.0f);
   if (s.c != COL_AQI) { t = t * t * (3 - 2 * t); t = t * t * (3 - 2 * t); }   // steeper in the middle (not AQI: fixed meaning)
   return colAt(s.c, s.n, t);
+}
+// ---------- wind direction on the WIND layer: streamlines (Mat picked them from four options, 2026-12-08) ----------
+static void dirAt(RadarData& r, int h, float fx, float fy, float& dx, float& dy) {   // unit vector the wind blows TO, map pixels
+  float s = 0, c = 0;                                              // average the direction as a vector (no 359/1 degree jump)
+  float gx = fx * (RGX - 1) / 399.0f, gy = fy * (RGY - 1) / 299.0f; int x0 = min((int)gx, RGX - 2), y0 = min((int)gy, RGY - 2); float ax = gx - x0, ay = gy - y0;
+  for (int k = 0; k < 4; k++) { int i = x0 + (k & 1), j = y0 + (k >> 1); float wgt = ((k & 1) ? ax : 1 - ax) * ((k >> 1) ? ay : 1 - ay);
+    float a = (r.wdir[h][j][i] + 180 - 90) * DR; c += cosf(a) * wgt; s += sinf(a) * wgt; }
+  float L = hypotf(c, s); dx = L > 0 ? c / L : 1; dy = L > 0 ? s / L : 0;
+}
+static void windDirOverlay(RadarData& r, int h, bool wide) {
+  {                                                                // thin lines that follow the wind, faded tails
+    for (int sj = 0; sj < 6; sj++) for (int si = 0; si < 8; si++) {
+      float x = (si + 0.5f + (sj & 1) * 0.5f) * RM_W / 8.5f, y = (sj + 0.5f) * RM_H / 6.0f;
+      float px[16], py[16]; int n = 0;
+      for (int k = 0; k < 16; k++) {
+        if (x < 2 || x > RM_W - 2 || y < 2 || y > RM_H - 2) break;
+        if ((y < 54 && x < 300) || (y > RM_H - 56)) break;       // keep clear of the layer buttons and the legend row
+        { float hx = wide ? (HOME_LON - WSF_VIEWS[WSF_NVIEWS - 1].lon0) * WSF_VIEWS[WSF_NVIEWS - 1].kx : rProjX(HOME_LON) * RM_W / 400;
+          float hy = wide ? (WSF_VIEWS[WSF_NVIEWS - 1].lat1 - HOME_LAT) * WSF_VIEWS[WSF_NVIEWS - 1].ky : rProjY(HOME_LAT) * RM_H / 300;
+          if (x > hx - (wide ? 80 : 16) && x < hx + (wide ? 16 : 80) && fabsf(y - hy) < 16) break; }   // and the HOME marker
+        px[n] = x; py[n] = y + HDR_H; n++;
+        float dx, dy; dirAt(r, h, x * 400 / RM_W, y * 300 / RM_H, dx, dy); x += dx * 5; y += dy * 5;
+      }
+      for (int k = 1; k < n; k++) NC.streak(px[k - 1], py[k - 1], px[k], py[k], 0.4f + 1.4f * (k - 1) / n, 0.4f + 1.4f * k / n, C_TEXT, 200 * (k - 1) / n, 200 * k / n);
+      if (n > 2) { float ex = px[n - 1], ey = py[n - 1], dx = (px[n - 1] - px[n - 2]), dy = (py[n - 1] - py[n - 2]); float L = hypotf(dx, dy); if (L > 0) { dx /= L; dy /= L;
+        NC.streak(ex, ey, ex - dx * 5 - dy * 4, ey - dy * 5 + dx * 4, 1.5f, 1.5f, C_TEXT, 200, 200); NC.streak(ex, ey, ex - dx * 5 + dy * 4, ey - dy * 5 - dx * 4, 1.5f, 1.5f, C_TEXT, 200, 200); } }
+    }
+  }
+}
+// Town temperatures on the TEMP layer (Mat, 2026-12-08: "regional locations with temps"). dx/dy: chip offset from the
+// town dot so neighbours don't collide (set by hand per zoom). Temps read off the same grid as the colours.
+struct TownT { const char* n; float lat, lon; int8_t dx, dy; };
+static const TownT TOWNS_K[] = {{"Seattle", 47.606, -122.332, 8, -2}, {"Bremerton", 47.567, -122.633, -8, 14}, {"Everett", 47.979, -122.202, 8, 14},
+  {"Tacoma", 47.253, -122.444, 8, -6}, {"Poulsbo", 47.736, -122.646, -8, -4}, {"Kingston", 47.799, -122.498, 8, -4},
+  {"Gig Harbor", 47.329, -122.580, -8, -4}, {"Silverdale", 47.645, -122.695, -8, -6},
+  {"Vashon", 47.447, -122.460, -8, -4}, {"SeaTac", 47.443, -122.302, 8, -4}};   // Port Orchard dropped, Vashon + SeaTac added (Mat, 2026-12-08)
+static const TownT TOWNS_W[] = {{"Seattle", 47.606, -122.332, 8, -2}, {"Bremerton", 47.567, -122.633, -8, 14}, {"Everett", 47.979, -122.202, 8, -2},
+  {"Tacoma", 47.253, -122.444, 8, -2}, {"Port Townsend", 48.117, -122.760, 8, -4}, {"Olympia", 47.038, -122.900, -8, -4},
+  {"Port Angeles", 48.118, -123.430, -8, -4}, {"Victoria", 48.428, -123.365, 8, -4}, {"Bellingham", 48.750, -122.478, 8, 18}, {"Aberdeen", 46.975, -123.815, 8, -4},
+  {"Neah Bay", 48.368, -124.625, 8, -4}, {"La Push", 47.909, -124.637, 8, 20}};   // Mt Olympus tried and dropped (Mat, 2026-12-08)
+static void tempTowns(RadarData& r, int h, bool wide) {
+  const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];
+  const TownT* T = wide ? TOWNS_W : TOWNS_K; int n = wide ? sizeof(TOWNS_W) / sizeof(TownT) : sizeof(TOWNS_K) / sizeof(TownT);
+  for (int i = 0; i < n; i++) {
+    float x, y, gx, gy;                                            // map pixel, and grid coordinate (0..399, 0..299)
+    if (wide) { x = (T[i].lon - v.lon0) * v.kx; y = (v.lat1 - T[i].lat) * v.ky; gx = x * 400 / RM_W; gy = y * 300 / RM_H; }
+    else { gx = rProjX(T[i].lon); gy = rProjY(T[i].lat); x = gx * RM_W / 400; y = gy * RM_H / 300; }
+    if (x < 6 || x > RM_W - 6 || y < 6 || y > RM_H - 6) continue;
+    y += HDR_H;
+    if ((y < HDR_H + 56 && x < 300) || y > HDR_H + RM_H - 52) continue;   // under the buttons or the legend row
+    float t = gridAt(r.temp[h], gx, gy);
+    // chip: name, then the temperature in its map colour. No coloured dot in the chip: it read as the town's location
+    // (Mat, 2026-12-08); the white dot on the map is the location.
+    String nm = String(T[i].n), tv = String((int)roundf(t)) + "\xC2\xB0";
+    int nw = NC.width(NF_S13, nm, 0), tw = NC.width(NF_S13, tv, 0), w = nw + tw + 24;
+    int bx = T[i].dx >= 0 ? (int)x + T[i].dx : (int)x + T[i].dx - w, by = (int)y + T[i].dy - 11;
+    bx = constrain(bx, 2, RM_W - w - 2);
+    NC.disc(x, y, 3.5f, C_BG); NC.disc(x, y, 2.2f, C_TEXT);
+    NC.rrect(bx, by, w, 20, 10, NB_RGB(0x08, 0x11, 0x1B));
+    NC.text(bx + 9, by + 15, nm, NF_S13, C_TEXT);
+    NC.text(bx + 9 + nw + 6, by + 15, tv, NF_S13, tempCol(t));
+  }
 }
 static float layerVal(int layer, RadarData& r, int h, float fx, float fy) {
   return layer == 1 ? gridAt(r.temp[h], fx, fy) : layer == 2 ? gridAt(r.wind[h], fx, fy) : layer == 3 ? gridAt(r.aqi, fx, fy) : gridAt(r.sst, fx, fy);
@@ -694,13 +835,15 @@ static void drawRainN() {
       row[ox] = col;
     }
   }
+  if (ok && rainLayer == 2) windDirOverlay(r, h, wide);          // wind layer: streamlines
+  if (ok && rainLayer == 1) tempTowns(r, h, wide);               // temperature layer: towns with their temps (mock, 2026-12-08)
   // Wind: one arrow only, in the side panel (Mat, 2026-12-08). Replaces the map-wide arrows of 1.7.2.
   float hx, hy;
   if (wide) {
     const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];
     struct { const char* n; float lat, lon; } towns[] = {{"SEATTLE", 47.606, -122.332}, {"TACOMA", 47.253, -122.444}, {"EVERETT", 47.979, -122.202},
       {"PORT ANGELES", 48.118, -123.430}, {"VICTORIA", 48.428, -123.365}};
-    for (auto& t : towns) {
+    if (rainLayer != 1) for (auto& t : towns) {                     // temperature layer: town chips with temps instead (below)
       float x = (t.lon - v.lon0) * v.kx, y = (v.lat1 - t.lat) * v.ky + HDR_H;
       NC.disc(x, y, 2.5f, C_SOFT); NC.text(x + 7, y + 4, t.n, NF_L12, C_SOFT, 'l', 1);
     }
@@ -718,12 +861,13 @@ static void drawRainN() {
     hit(TX - 4, TY - 6, TW, TH + 12, HA_RZOOM0); hit(TX + TW, TY - 6, TW + 4, TH + 12, HA_RZOOM0 + 1);
   }
   // layer picker, top right of the map
-  for (int k = 0; k < 5; k++) {
-    const int CW = 60, x = 12 + k * (CW + 4), y = HDR_H + 12;     // top left of the map
-    NC.rrect(x, y, CW, 32, 16, k == rainLayer ? C_ACCENT : C_BAR);
-    NC.text(x + CW / 2, y + 21, LAYER_NAME[k], NF_L12, k == rainLayer ? C_BAR : C_SOFT, 'm', 1);
-    hit(x - 2, y - 6, CW + 4, 44, HA_LAYER0 + k);
-  }
+  { static const int SHOWN[4] = {0, 1, 2, 4};                   // AIR left the map for the forecast page (Mat, 2026-12-08)
+    for (int q = 0; q < 4; q++) {
+      int k = SHOWN[q]; const int CW = 66, x = 12 + q * (CW + 4), y = HDR_H + 12;   // top left of the map
+      NC.rrect(x, y, CW, 32, 16, k == rainLayer ? C_ACCENT : C_BAR);
+      NC.text(x + CW / 2, y + 21, LAYER_NAME[k], NF_L12, k == rainLayer ? C_BAR : C_SOFT, 'm', 1);
+      hit(x - 2, y - 6, CW + 4, 44, HA_LAYER0 + k);
+    } }
   // legend
   if (rainLayer == 0) {
     NC.rrect(12, HDR_H + RM_H - 38, 312, 28, 6, C_BAR);
@@ -731,6 +875,18 @@ static void drawRainN() {
     int lx = 24;
     for (int i = 0; i < 4; i++) { NC.rrect(lx, HDR_H + RM_H - 29, 14, 10, 2, lc[i]); lx += 20 + NC.text(lx + 20, HDR_H + RM_H - 19, ln[i], NF_R13, C_SOFT) + 14; }
   } else layerLegend(sc);
+  if (ok && rainLayer == 1 && wide) {                              // Ocean Shores sits under the scale bar: chip above it, elbow line to the town
+    const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];                  // (Mat, 2026-12-08: "ocean shores with a little line to it")
+    float x = (-124.157f - v.lon0) * v.kx, my = (v.lat1 - 46.973f) * v.ky, y = my + HDR_H;
+    float t = gridAt(r.temp[h], x * 400 / RM_W, my * 300 / RM_H);
+    String nm = "Ocean Shores", tv = String((int)roundf(t)) + "\xC2\xB0";
+    int nw = NC.width(NF_S13, nm, 0), tw = NC.width(NF_S13, tv, 0), w = nw + tw + 24, bx = 8, by = HDR_H + RM_H - 76;
+    uint16_t lc = C_SOFT;
+    NC.line(4, by + 10, 4, y, 1.6f, lc); NC.line(4, y, x - 4, y, 1.6f, lc); NC.line(4, by + 10, bx, by + 10, 1.6f, lc);
+    NC.disc(x, y, 3.5f, C_BG); NC.disc(x, y, 2.2f, C_TEXT);
+    NC.rrect(bx, by, w, 20, 10, NB_RGB(0x08, 0x11, 0x1B));
+    NC.text(bx + 9, by + 15, nm, NF_S13, C_TEXT); NC.text(bx + 9 + nw + 6, by + 15, tv, NF_S13, tempCol(t));
+  }
   // side panel: always the Kitsap grid (finer around home)
   int hk = min(radarHour, max(0, rd.nHours - 1));
   const int PX = RM_W + 20, PW = 800 - RM_W - 40;
@@ -752,7 +908,9 @@ static void drawRainN() {
     int bw = NC.text(PX, 128, big, NF_D40, C_TEXT);
     NC.rrect(PX + bw + 12, 104, 14, 14, 7, vc);
     const char* sub = rainLayer == 1 ? "Warmest to the south-east" : rainLayer == 2 ? "Gusty in the north" : rainLayer == 3 ? (v <= 50 ? "Good" : v <= 100 ? "Moderate" : "Unhealthy for some") : "Sea surface temperature";
-    if (rainLayer == 2) { NC.text(PX, 156, String((int)roundf(v * 1.151f)) + " mph", NF_S17, C_TEXT); NC.text(PX, 180, sub, NF_R16, C_SOFT); }
+    if (rainLayer == 2) {
+      NC.text(PX, 156, String((int)roundf(v * 1.151f)) + " mph", NF_S17, C_TEXT); NC.text(PX, 180, sub, NF_R16, C_SOFT);
+    }
     else NC.text(PX, 156, sub, NF_R16, C_SOFT);
   }
   // next 2 hours in 15-minute steps (from the weather forecast)

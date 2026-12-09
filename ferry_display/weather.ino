@@ -53,9 +53,10 @@ bool fetchWeather() {
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,weather_code,wind_speed_10m,wind_direction_10m"
     "&hourly=temperature_2m,precipitation_probability,pressure_msl,weather_code"
     "&minutely_15=precipitation"
-    "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum"
+    "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,precipitation_probability_max,wind_speed_10m_max,"
+    "wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunrise,sunset"
     "&timezone=America%2FLos_Angeles&temperature_unit=fahrenheit&precipitation_unit=inch&wind_speed_unit=mph"
-    "&forecast_days=1&past_hours=3&forecast_hours=12&forecast_minutely_15=8";
+    "&forecast_days=10&past_hours=3&forecast_hours=12&forecast_minutely_15=8";   // 10 days: P4 forecast 3-day view + outlook (2026-12-08)
   int code = 0; String body = netGet(url, "", "", 15000, &code);   // runs off the main loop (netGet)
   Serial.printf("GET open-meteo -> %d, %d bytes\n", code, body.length());
   if (body.isEmpty()) return false;
@@ -101,13 +102,31 @@ bool parseWeather(const String& body, WeatherData& w) {
   w.nQ = 0;
   for (; j < m && w.nQ < 8; j++, w.nQ++) { w.qTime[w.nQ] = qt[j]; w.qRain[w.nQ] = numOrNan(qr[j]); }
 
-  static String d1[2], d2[2], d3[2];
-  jsonArr(daily, "temperature_2m_max", d1, 2); jsonArr(daily, "temperature_2m_min", d2, 2);
-  jsonArr(daily, "precipitation_sum", d3, 2);
+  static String d1[10], d2[10], d3[10], dt[10], dc[10], dp[10], dw[10], dg[10], dd[10], du[10], sr[10], ss[10];
+  int nd = jsonArr(daily, "time", dt, 10);
+  jsonArr(daily, "temperature_2m_max", d1, 10); jsonArr(daily, "temperature_2m_min", d2, 10);
+  jsonArr(daily, "precipitation_sum", d3, 10);
   w.hi = numOrNan(d1[0]); w.lo = numOrNan(d2[0]); w.rainToday = numOrNan(d3[0]);
+  jsonArr(daily, "weather_code", dc, 10); jsonArr(daily, "precipitation_probability_max", dp, 10);
+  jsonArr(daily, "wind_speed_10m_max", dw, 10); jsonArr(daily, "wind_gusts_10m_max", dg, 10);
+  jsonArr(daily, "wind_direction_10m_dominant", dd, 10); jsonArr(daily, "uv_index_max", du, 10);
+  jsonArr(daily, "sunrise", sr, 10); jsonArr(daily, "sunset", ss, 10);
+  w.nD = nd;
+  for (int i = 0; i < nd; i++) {                               // wind arrives in mph; the forecast shows kt first (x 0.869)
+    w.dDate[i] = dt[i]; w.dHi[i] = numOrNan(d1[i]); w.dLo[i] = numOrNan(d2[i]); w.dRain[i] = numOrNan(d3[i]);
+    w.dCode[i] = isnan(numOrNan(dc[i])) ? 3 : (int)numOrNan(dc[i]); w.dPop[i] = numOrNan(dp[i]);
+    w.dWind[i] = numOrNan(dw[i]) * 0.869f; w.dGust[i] = numOrNan(dg[i]) * 0.869f; w.dWdir[i] = (int)numOrNan(dd[i]); w.dUv[i] = numOrNan(du[i]);
+    if (i < 3) { w.dRise[i] = shortClock(sr[i]); w.dSet[i] = shortClock(ss[i]); }
+  }
   return !isnan(w.temp);
 }
 
+// "2026-12-09T07:40" -> "7:40a"
+String shortClock(const String& iso) {
+  if (iso.length() < 16) return "\xE2\x80\x93";
+  int h = iso.substring(11, 13).toInt(), m = iso.substring(14, 16).toInt(); char b[8];
+  snprintf(b, sizeof b, "%d:%02d%c", h % 12 ? h % 12 : 12, m, h < 12 ? 'a' : 'p'); return b;
+}
 // ---------- text helpers ----------
 const char* wmoText(int c) {
   if (c == 0) return "CLEAR";
