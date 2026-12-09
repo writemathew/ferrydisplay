@@ -211,14 +211,14 @@ static void drawFerryN() {
     // name under the boat (tap = boat card), then status; "+7 MIN" chip above when late (Mat, 2026-12-08)
     bool below = y + 66 < 290;                                 // room under the boat, else the name goes above
     float ny = below ? y + 32 : y - 22;
-    boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT);
+    float sh = boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT); float sy = below ? y + sh : y;
     if (late) {
       String top = String("+") + B.late + " MIN"; int w = NC.width(NF_S14, top, 1) + 18;
       int ty = below ? (int)y - 50 : (int)y - 76;
       if (ty < HDR_H + 4) ty = HDR_H + 4;
       NC.rrect(x - w / 2, ty, w, 24, 6, C_LATE); NC.text(x, ty + 17, top, NF_S14, C_DARKTX, 'm', 1);
-      if (B.eta.length()) NC.text(x, below ? y + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
-    } else if (!B.estimated && B.late >= 0) NC.text(x, below ? y + 52 : y + 32, "ON TIME", NF_R13, C_DIM, 'm', 1);
+      if (B.eta.length()) NC.text(x, below ? sy + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
+    } else if (!B.estimated && B.late >= 0) NC.text(x, below ? sy + 52 : y + 32, "ON TIME", NF_R13, C_DIM, 'm', 1);
   }
   compassN(700, HDR_H + 64);
   NC.noClip();
@@ -350,8 +350,10 @@ time_t crossing(int body, double h0, time_t t0, time_t t1, bool up) {
 }
 static time_t localMidnight() { time_t now = time(nullptr); struct tm lt; localtime_r(&now, &lt); lt.tm_hour = lt.tm_min = lt.tm_sec = 0; return mktime(&lt); }
 static String hmShort(time_t t) { return t ? hm12t(t) : String("\xE2\x80\x93"); }
-static void infoRow(int x, int w, int y, const String& k, const String& v) {
-  NC.text(x, y, k, NF_R13, C_DIM); NC.text(x + w, y, v, NF_S13, C_TEXT, 'r');
+static String fitN(const String& s, const AAFont& f, int w);
+static void infoRow(int x, int w, int y, const String& k, const String& v) {   // value never runs into the label (2026-12-08)
+  int kw = NC.text(x, y, k, NF_R13, C_DIM);
+  NC.text(x + w, y, fitN(v, NF_S13, w - kw - 10), NF_S13, C_TEXT, 'r');
 }
 
 // ---------- tides ----------
@@ -378,7 +380,7 @@ static void drawTidesN() {
     NC.disc(nx, ny, 7, C_LATE); NC.disc(nx, ny, 4.5f, C_BG);
     bool rising = tideAt(nowW + 600) > nv;
     String nowS = String("NOW ") + String(nv, 1) + " ft " + (rising ? "\xE2\x86\x91" : "\xE2\x86\x93");
-    NC.text(nx > 600 ? nx - 12 : nx + 12, ny + 5, nowS, NF_S13, C_LATE, nx > 600 ? 'r' : 'l', 1);
+    int lrx[8], lry[8], lrw[8], nLab = 0;                           // tide label boxes, so the NOW label can dodge them
     bool nextDone = false;
     for (int i = 0; i < nTides; i++) {
       long tt = (long)tides[i].t - dayStart; if (tt < 0 || tt >= 86400L) continue;
@@ -388,8 +390,22 @@ static void drawTidesN() {
       int ly = (int)ey - (tides[i].type == 'H' ? 10 : 14);
       int w = NC.width(NF_S14, b) + 6 + NC.width(NF_S14, vs) + (next ? 8 + NC.width(NF_R13, "next") : 0);
       int lx = constrain((int)ex - w / 2, X0, X1 - w);
+      if (nLab < 8) { lrx[nLab] = lx; lry[nLab] = ly; lrw[nLab] = w; nLab++; }
       lx += NC.text(lx, ly, b, NF_S14, C_TEXT) + 6; lx += NC.text(lx, ly, vs, NF_S14, C_ACCENT);
       if (next) NC.text(lx + 8, ly, "next", NF_R13, C_DIM);
+    }
+    {  // NOW label: beside the marker, else at the top of the dashed line, else just above the marker (photo 2026-12-08)
+      int nw = NC.width(NF_S13, nowS, 1); bool right = nx <= 600;
+      int cx[3] = {right ? (int)nx + 12 : (int)nx - 12 - nw, right ? (int)nx + 8 : (int)nx - 8 - nw, right ? (int)nx + 12 : (int)nx - 12 - nw};
+      int cy[3] = {(int)ny + 5, YT - 6, (int)ny - 16};
+      int pick = 0;
+      for (int c = 0; c < 3; c++) {
+        bool hitL = false;
+        for (int k = 0; k < nLab; k++) if (cx[c] < lrx[k] + lrw[k] + 6 && cx[c] + nw + 6 > lrx[k] && abs(cy[c] - lry[k]) < 20) hitL = true;
+        if (!hitL) { pick = c; break; } pick = 1;
+      }
+      NC.rrect(cx[pick] - 4, cy[pick] - 15, nw + 8, 20, 4, C_BG);
+      NC.text(cx[pick], cy[pick], nowS, NF_S13, C_LATE, 'l', 1);
     }
   } else NC.text(400, 140, tideOk ? "No tide data" : "Loading tides\xE2\x80\xA6", NF_M18, C_SOFT, 'm');
   const char* ax[5] = {"12A", "6A", "12P", "6P", "12A"};
@@ -496,6 +512,7 @@ static String moonNextStr() {                                // when the Moon en
     time_t a = t - 3600, b = t; for (int k = 0; k < 8; k++) { time_t m = (a + b) / 2; if ((int)(bodyLon(B_MOON, dayNumber(m)) / 30) != s0) b = m; else a = m; }
     struct tm lt, nt; localtime_r(&t0, &nt); localtime_r(&b, &lt);
     String when = lt.tm_yday == nt.tm_yday ? hm12t(b) : String(lt.tm_yday == nt.tm_yday + 1 ? "tmrw " : "") + hm12t(b);
+    when.replace(" PM", "p"); when.replace(" AM", "a");           // compact: fits the narrow column
     return String("\xE2\x86\x92 ") + SIGN_NAME[(s0 + 1) % 12] + " " + when;
   }
   return "\xE2\x80\x93";
@@ -533,9 +550,9 @@ static void drawTodayN() {
   }
   NC.hline(20, 230, 282, C_RULE);
   infoRow(20, 210, 306, "Season", SIGN_NAME[(int)(bodyLon(B_SUN, d) / 30) % 12]);
-  infoRow(20, 210, 328, "Moon next", moonNextStr());
+  infoRow(20, 210, 328, "Moon", moonNextStr());              // "Moon next" + value overlapped on the P4 (photo 2026-12-08)
   infoRow(20, 210, 350, "Retrograde", retro.length() ? retro : String("None"));
-  infoRow(20, 210, 372, "Next station", nextStationStr());
+  infoRow(20, 210, 372, "Station", nextStationStr());          // was "Next station": value got cut off
   // reading
   int moonSn = (int)(bodyLon(B_MOON, dayNumber(localNoon())) / 30) % 12;
   String r = READINGS[v][moonSn * 12 + sn];
@@ -1116,12 +1133,12 @@ static void drawRouteN(int r) {
     bool late = !B.atDock && B.late >= LATE_MIN;
     boatN(x, y, (B.heading - 90) * DR, late ? C_LATE : C_TEXT, B.atDock);
     bool below = y + 66 < 290; float ny = below ? y + 32 : y - 22;
-    boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT);                 // tap = boat card
+    float sh = boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT); float sy = below ? y + sh : y;   // tap = boat card
     if (late) {
       String top = String("+") + B.late + " MIN"; int w = NC.width(NF_S14, top, 1) + 18;
       int ty = below ? (int)y - 50 : (int)y - 76; if (ty < HDR_H + 4) ty = HDR_H + 4;
       NC.rrect(x - w / 2, ty, w, 24, 6, C_LATE); NC.text(x, ty + 17, top, NF_S14, C_DARKTX, 'm', 1);
-      if (B.eta.length()) NC.text(x, below ? y + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
+      if (B.eta.length()) NC.text(x, below ? sy + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
     }
   }
   {                                                              // compass in whichever corner is clearest of terminals
@@ -1152,14 +1169,22 @@ bool nativeHas(int pg) {
 }
 // ---------- boat cards (Mat, 2026-12-08): tap a boat's name on the ferry map ----------
 #include "vessels.h"
-static int nTapB = 0;
+static int nTapB = 0; static int16_t nameBox[8][4]; static int nNames = 0;   // boat names drawn this frame (no overlaps)
 static bool sameName(const String& a, const char* b) { return strcasecmp(a.c_str(), b) == 0; }
 static int vesselIdx(const String& name) { for (int i = 0; i < NVESSELS; i++) if (sameName(name, VESSELS[i].name)) return i; return -1; }
-static void boatName(float x, float y, const String& name, uint16_t c) {   // name under a boat; tapping it opens the card
-  if (!name.length()) return;
+static float boatName(float x, float y, const String& name, uint16_t c) {   // name under a boat; tapping it opens the card. Returns how far it moved
+  if (!name.length()) return 0;
   String up = name; up.toUpperCase(); int w = NC.width(NF_S14, up, 1);
+  float y0 = y;                                                  // two boats side by side (both at a dock): stack the names (photo 2026-12-08)
+  for (int tries = 0; tries < 4; tries++) {
+    bool clash = false;
+    for (int k = 0; k < nNames; k++) if (fabsf(x - nameBox[k][0]) < (w + nameBox[k][2]) / 2 + 8 && fabsf(y - nameBox[k][1]) < 20) clash = true;
+    if (!clash) break; y += 20;
+  }
+  if (nNames < 8) { nameBox[nNames][0] = x; nameBox[nNames][1] = y; nameBox[nNames][2] = w; nNames++; }
   NC.text(x, y, up, NF_S14, c, 'm', 1); NC.fill(x - w / 2, y + 4, w, 1, NCanvas::mix(c, C_WATER, 110));   // faint underline: tappable
-  if (nTapB < 8) { tapVessel[nTapB] = vesselIdx(name); hit(x - max(40, w / 2 + 10), y - 40, max(80, w + 20), 60, HA_BOAT0 + nTapB); nTapB++; }
+  if (nTapB < 8) { tapVessel[nTapB] = vesselIdx(name); hit(x - max(40, w / 2 + 10), y - (y == y0 ? 40 : 16), max(80, w + 20), y == y0 ? 60 : 22, HA_BOAT0 + nTapB); nTapB++; }
+  return y - y0;
 }
 static void wrapDraw(const String& s, const AAFont& f, int x, int y, int w, int lh, uint16_t c, int maxLines) {
   String lines[3]; int n = wrapN(s, f, w, lines, min(3, maxLines)); for (int i = 0; i < max(0, n); i++) NC.text(x, y + i * lh, lines[i], f, c);
@@ -1207,7 +1232,7 @@ static void drawBoatCard(int vi) {
 }
 void nativeDraw(int pg) {
   if (!ncReady()) return;
-  NC.clear(C_BG); nHits = 0; nTapB = 0;
+  NC.clear(C_BG); nHits = 0; nTapB = 0; nNames = 0;
   if (pg != 0) boatCard = -1;
   switch (pg) {
     case 0: drawFerryPageN(); break;

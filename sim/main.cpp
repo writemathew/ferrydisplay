@@ -78,6 +78,7 @@ int main(){
   { int np[]={0,1,2,3,4,5,6,10}; const char* nn[]={"n_ferry","n_sailings","n_weather","n_rain","n_cal","n_today","n_tides","n_quote"};
     cfgIcal="https://example.com/cal.ics";
     for(int i=0;i<8;i++){ page=np[i]; nativeDraw(np[i]); display.savePPM((String(OUT_PREFIX "")+nn[i]+".ppm").c_str()); }
+    { Boat keep0=boats[0], keep2=boats[2]; boats[0]={"Wenatchee",47.6229f,-122.5080f,250,false}; boats[2]={"Tacoma",47.6225f,-122.5070f,250,false}; boats[0].late=-1; boats[2].late=-1; page=0; fView=4; boatCard=-1; nativeDraw(0); display.savePPM(OUT_PREFIX "n_ferry_dock.ppm"); boats[0]=keep0; boats[2]=keep2; }
     page=0; fView=4; boatCard=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tacoma.ppm"); boatCard=20; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tillikum.ppm"); boatCard=-1;
     { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; nCal=0; calOk=true; page=4; nativeDraw(4); display.savePPM(OUT_PREFIX "n_cal_little.ppm"); sim_now=keep; nudgeDay=-1; }
     page=3; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_rain_wide.ppm"); rainZoom=0;
