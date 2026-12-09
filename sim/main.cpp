@@ -44,7 +44,15 @@ int main(){
     for(int i=0;i<3;i++){ wx.dRise[i]=sr[i]; wx.dSet[i]=ss[i]; wx.dAqi[i]=aq[i]; } } for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd2.rain[h][j][i]=(abs(i-6+h)<2 && j>2 && j<7)?(j==4?0.25f:0.08f):0; rd2.cloud[h][j][i]=(i<5)?85:30; }
 #endif
   rdOk=true;
-  hs.theme="A steady day for conversations that matter at home"; hs.keywords="Patience, warmth"; hs.love=80; hs.career=60; hs.health=70; hs.money=40;
+#if !BOARD_NATIVE
+  { wx.nD=10; wx.aqiNow=38; const char* dd[10]={"2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09"};
+    int cd[10]={61,3,80,2,63,61,3,1,0,61}; float hi[10]={47,44,49,46,48,45,43,42,44,46}, lo[10]={39,36,41,38,40,37,33,31,34,38}, pp[10]={70,20,85,10,90,60,15,5,0,55};
+    for(int i=0;i<10;i++){ wx.dDate[i]=dd[i]; wx.dCode[i]=cd[i]; wx.dHi[i]=hi[i]; wx.dLo[i]=lo[i]; wx.dPop[i]=pp[i]; wx.dRain[i]=pp[i]/180.0f; wx.dWind[i]=8+i%4*3; wx.dGust[i]=16+i%4*5; wx.dWdir[i]=200+i*10; wx.dUv[i]=1+i%3; }
+    const char* sr[3]={"7:36a","7:37a","7:38a"}; const char* ss[3]={"4:20p","4:19p","4:19p"}; float aq[3]={38,64,22};
+    for(int i=0;i<3;i++){ wx.dRise[i]=sr[i]; wx.dSet[i]=ss[i]; wx.dAqi[i]=aq[i]; }
+    for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd.temp[h][j][i]=38+i*1.6f+(8-j)*0.8f; rd.wind[h][j][i]=4+(j<4?(4-j)*4.5f:0)+i*0.9f; rd.wdir[h][j][i]=200+j*14+i*7; }
+    rd2=rd; rd2Ok=true; for(int h=0;h<4;h++) for(int j=0;j<RGY;j++)for(int i=0;i<RGX;i++){ rd2.rain[h][j][i]=(abs(i-6+h)<2 && j>2 && j<7)?0.25f:0; rd2.cloud[h][j][i]=(i<5)?85:30; } }
+#endif="A steady day for conversations that matter at home"; hs.keywords="Patience, warmth"; hs.love=80; hs.career=60; hs.health=70; hs.money=40;
   hs.luckyNumber="7"; hs.luckyColor="Teal"; hs.luckyTime="6 PM"; hs.moonPhase=""; hsOk=true;
   tides[0]={0,0,'L'}; long d0=daysFromCivil(2026,11,30)*86400L;
   long ts[]={d0+1*3600+20*60,d0+7*3600+35*60,d0+13*3600+50*60,d0+20*3600+5*60,d0+86400+2*3600+12*60,d0+86400+8*3600+20*60,d0+86400+14*3600+31*60}; float tv[]={1.2f,10.8f,-0.4f,9.9f,1.6f,11.1f,-0.8f}; char tt[]={'L','H','L','H','L','H','L'};
@@ -52,6 +60,33 @@ int main(){
   nCal=0; addCal(d0+18*3600+30*60,false,"Kate - dinner at Hitchcock"); addCal(d0+86400+9*3600,false,"Dentist"); addCal(d0+2*86400,true,"Ferry maintenance day"); calOk=true;
   struct{const char*n;void(*f)();} pg[]={{"1_ferry",drawFerryB},{"2_sched",drawScheduleA},{"3_weather",drawWeatherA},{"4_radar",drawRadarA},{"5_cal",drawCalendarA},{"6_horo",drawHoroscopeA},{"7_tides",drawTidesA},{"8_mgr",drawPageManager}};
   cfgDark=1; for(auto&p:pg)shot(p.n,p.f);
+#if !BOARD_NATIVE
+  { // e-paper catch-up (2026-12-09)
+    fcView=1; shot("e_forecast3",drawWeatherA); fcView=0;
+    long dsel=daysFromCivil(2026,11,30); calSel=dsel+1; shot("e_cal_day",drawCalendarA); calSel=-1;
+    { // ferry: boats everywhere, departures, route views, names, a card
+      VBoat sb[]={{"ed-king",47.813445f,-122.385797f,107.0f,-1,"",true,"Puyallup"},{"ed-king",47.804878f,-122.454267f,294.0f,6,"6:21",false,"Spokane"},
+        {"sea-bi",47.6075f,-122.4300f,290,-1,"",false,"Chimacum"},{"sea-bi",47.6110f,-122.4650f,100,7,"6:09",false,"Tacoma"},{"sea-bi",47.6230f,-122.5080f,250,-1,"",true,"Wenatchee"},
+        {"f-v-s",47.523195f,-122.39689f,94.0f,-1,"",true,"Issaquah"},{"f-v-s",47.515097f,-122.473015f,71.0f,4,"6:30",false,"Cathlamet"},{"f-v-s",47.512712f,-122.490135f,231.0f,-1,"",true,"Kittitas"},
+        {"ana-sj",48.50757f,-122.677383f,204.0f,-1,"",true,"Yakima"},{"ana-sj",48.547932f,-122.92993f,43.0f,-1,"",false,"Samish"},{"ana-sj",48.536268f,-123.013335f,221.0f,-1,"",true,"Chelan"},
+        {"pd-tal",47.306442f,-122.514165f,172.0f,-1,"",true,"Chetzemoka"}};
+      nAllB=0; for(auto&b:sb) allB[nAllB++]=b;
+      auto td=[&](int id,const char* t0,const char* t1,const char* t2){ const char* t[3]={t0,t1,t2}; ntdep[id]=3; tdepMs[id]=1; for(int i=0;i<3;i++){ tdep[id][i].time=t[i]; tdep[id][i].dests=""; tdep[id][i].cars=40+i*30; tdep[id][i].cxl=false; } };
+      td(8,"2026-11-30T17:55:00","2026-11-30T18:40:00","2026-11-30T19:30:00"); td(12,"2026-11-30T18:20:00","2026-11-30T19:05:00","2026-11-30T19:55:00");
+      td(9,"2026-11-30T17:45:00","2026-11-30T18:30:00","2026-11-30T19:15:00"); td(22,"2026-11-30T17:58:00","2026-11-30T18:50:00","2026-11-30T19:35:00"); td(20,"2026-11-30T18:10:00","2026-11-30T18:55:00","2026-11-30T19:40:00");
+      td(1,"2026-11-30T18:25:00","2026-11-30T20:05:00","2026-11-30T21:30:00"); td(13,"2026-11-30T18:15:00","2026-11-30T19:50:00","2026-11-30T22:10:00"); td(18,"2026-11-30T18:40:00","2026-11-30T20:30:00","2026-11-30T21:45:00");
+      td(16,"2026-11-30T18:05:00","2026-11-30T18:55:00","2026-11-30T19:45:00"); td(21,"2026-11-30T18:30:00","2026-11-30T19:20:00","2026-11-30T20:10:00");
+      fView=4; shot("e_ferry_names",drawFerryB);
+      int rv[]={3,6,0,7,5,1,2}; const char* rn[]={"e_route_edking","e_route_fvs","e_route_anasj","e_route_pdtal","e_route_seabr","e_route_ptcou","e_route_mukcl"};
+      for(int i=0;i<7;i++){ fView=rv[i]; shot(rn[i],drawFerryB); }
+      fView=4; boatCard=0; shot("e_card_tacoma",drawFerryB); boatCard=20; shot("e_card_tillikum",drawFerryB); boatCard=-1;
+      cfgDark=0; fView=3; shot("e_route_edking_light",drawFerryB); fView=4; cfgDark=1;
+      const char* mn[6]={"e_map_rain","e_map_temp","e_map_wind","e_map_rain_wide","e_map_temp_wide","e_map_wind_wide"};
+      for(int k=0;k<6;k++){ rainZoom=k/3; rainLayer=k%3; shot(mn[k],drawRadarA); } rainZoom=0; rainLayer=0;
+    }
+    { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; long keepN=nCal; nCal=0; shot("e_cal_little",drawCalendarA); calSel=daysFromCivil(2026,12,11); shot("e_cal_little_day",drawCalendarA); calSel=-1; sim_now=keep; nudgeDay=-1; nCal=keepN; }
+  }
+#endif
 #if BOARD_NATIVE
   { VBoat sb[]={{"ana-sj",48.50757f,-122.677383f,204.0f,-1,"",true},
 {"ana-sj",48.597155f,-122.94352f,325.0f,-1,"",true},
@@ -85,7 +120,7 @@ int main(){
     for(int i=0;i<8;i++){ page=np[i]; nativeDraw(np[i]); display.savePPM((String(OUT_PREFIX "")+nn[i]+".ppm").c_str()); }
     { Boat keep0=boats[0], keep2=boats[2]; boats[0]={"Wenatchee",47.6229f,-122.5080f,250,false}; boats[2]={"Tacoma",47.6225f,-122.5070f,250,false}; boats[0].late=-1; boats[2].late=-1; page=0; fView=4; boatCard=-1; nativeDraw(0); display.savePPM(OUT_PREFIX "n_ferry_dock.ppm"); boats[0]=keep0; boats[2]=keep2; }
     page=0; fView=4; boatCard=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tacoma.ppm"); boatCard=20; nativeDraw(0); display.savePPM(OUT_PREFIX "n_card_tillikum.ppm"); boatCard=-1;
-    { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; nCal=0; calOk=true; page=4; nativeDraw(4); display.savePPM(OUT_PREFIX "n_cal_little.ppm"); sim_now=keep; nudgeDay=-1; }
+    { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; nCal=0; calOk=true; page=4; nativeDraw(4); display.savePPM(OUT_PREFIX "n_cal_little.ppm"); calSel=daysFromCivil(2026,12,12); nativeDraw(4); display.savePPM(OUT_PREFIX "n_cal_pick.ppm"); calSel=-1; sim_now=keep; nudgeDay=-1; }
     rainLayer=2; page=3; nativeDraw(3); display.savePPM(OUT_PREFIX "n_wind.ppm"); rainLayer=1; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_temp_wide.ppm"); rainZoom=0; rainLayer=0;
     page=2; fcView=1; nativeDraw(2); display.savePPM(OUT_PREFIX "n_forecast3.ppm"); fcView=0;
     page=3; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_rain_wide.ppm"); rainZoom=0;

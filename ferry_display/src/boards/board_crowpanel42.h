@@ -20,6 +20,7 @@
 // button names used in on-screen hints
 #define BTN_MENU  "MENU"
 #define BTN_OK    "OK"
+#define BTN_BACK  "EXIT"                    // second page action (2026-12-09)
 #define HINT_MGR       "UP/DOWN  MOVE    OK  SHOW/HIDE    HOLD OK  REORDER"
 #define HINT_MGR_GRAB  "MOVING: UP/DOWN, OK TO DROP"
 #define HINT_MGR_SAVE  "EXIT  SAVE"

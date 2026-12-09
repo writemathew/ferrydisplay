@@ -5,8 +5,9 @@
 struct WsfView { const char* code; const uint8_t* rle; uint32_t len; int16_t w, h; float lon0, lat1, ky, kx; };
 struct WsfTerm { int id; const char* name; float lat, lon; };
 struct WsfLeg { int16_t n; float pts[8][2]; };
-struct WsfRoute { const char* code; const char* title; int nTerm; int term[5]; int nLeg; WsfLeg leg[5]; int view; };
-const int WSF_NVIEWS = 9, WSF_NTERMS = 19, WSF_NROUTES = 8;
+struct WsfRoute { const char* code; const char* title; int nTerm; int term[5]; int nLeg; WsfLeg leg[5]; int view; int eview; };
+const int WSF_NVIEWS = 17, WSF_NTERMS = 19, WSF_NROUTES = 8;
+const int WSF_REGION = 8, WSF_EREGION = 16;   // the Puget Sound views (P4 rain map, 400x300 boards)
 extern const WsfView WSF_VIEWS[WSF_NVIEWS];
 extern const WsfTerm WSF_TERMS[WSF_NTERMS];
 extern const WsfRoute WSF_ROUTES[WSF_NROUTES];

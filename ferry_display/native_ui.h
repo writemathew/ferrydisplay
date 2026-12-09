@@ -184,7 +184,7 @@ extern NCanvas NC;
 // hit areas for touch, set while a native page draws (action ids below)
 struct LScale { float lo, hi, step; const uint32_t* c; int n; const char* unit; };   // rain-map colour layer scale
 enum { HA_NONE, HA_ROUTE0 = 10, HA_VOICE = 30, HA_MOTIVATE, HA_DEMOTIVATE, HA_TAB0 = 40, HA_MGR_UP = 60, HA_MGR_DOWN, HA_MGR_SHOW, HA_MGR_MOVE, HA_MGR_SAVE,
-       HA_HOUR0 = 70, HA_ROW0 = 80, HA_RZOOM0 = 96, HA_ALLROUTES = 99, HA_FROUTE0 = 100, HA_LAYER0 = 120, HA_BOAT0 = 130, HA_CARDX = 140, HA_GEAR = 141, HA_FCVIEW0 = 142 };
+       HA_HOUR0 = 70, HA_ROW0 = 80, HA_RZOOM0 = 96, HA_ALLROUTES = 99, HA_FROUTE0 = 100, HA_LAYER0 = 120, HA_BOAT0 = 130, HA_CARDX = 140, HA_GEAR = 141, HA_FCVIEW0 = 142, HA_DAY0 = 150 };
 // screen position of a map view placed at (x0, y0)
 struct VXf { const WsfView* v; int x0, y0; float x(float lon) const { return x0 + (lon - v->lon0) * v->kx; } float y(float lat) const { return y0 + (v->lat1 - lat) * v->ky; } };
 struct HitArea { int16_t x, y, w, h; uint8_t act; };

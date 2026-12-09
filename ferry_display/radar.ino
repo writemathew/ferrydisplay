@@ -180,10 +180,28 @@ String radarSignature() {
         for (int i = 0; i < RGX; i += 2)
           s += char('a' + (rd.rain[h][j][i] >= RAIN_MIN) + 2 * (rd.cloud[h][j][i] >= CLOUD_MIN));
   }
-#if BOARD_NATIVE
   s += String(rainZoom) + String(rainLayer) + String(rd2Ok ? 1 : 0) + rd2.hourTime[0];   // zoomed-out map and its grid
-#endif
   return s;
+}
+
+// Air quality at home (all boards): now, and each day's highest hourly US AQI for 3 days (forecast page).
+bool fetchHomeAqi() {
+  String url = String("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=") + String(HOME_LAT, 4) + "&longitude=" + String(HOME_LON, 4) +
+               "&current=us_aqi&hourly=us_aqi&forecast_days=3&timezone=America%2FLos_Angeles";
+  int code = 0; String body = netGet(url, "", "", 15000, &code);
+  Serial.printf("GET air quality -> %d, %d bytes\n", code, body.length());
+  if (body.isEmpty()) return false;
+  String cur = jsonSection(body, "current"), hourly = jsonSection(body, "hourly");
+  wx.aqiNow = jsonNum(cur, "us_aqi");
+  static String t[72], v[72]; int n = jsonArr(hourly, "time", t, 72); jsonArr(hourly, "us_aqi", v, 72);
+  for (int d = 0; d < 3; d++) wx.dAqi[d] = NAN;
+  if (n == 0) return !isnan(wx.aqiNow);
+  for (int i = 0; i < n; i++) {                                // hourly from local midnight today: 24 per day
+    float x = numOrNan(v[i]); if (isnan(x)) continue;
+    int d = min(2, i / 24);
+    if (isnan(wx.dAqi[d]) || x > wx.dAqi[d]) wx.dAqi[d] = x;
+  }
+  return true;
 }
 
 #if BOARD_NATIVE
@@ -222,24 +240,5 @@ bool fetchLayerExtras() {                                       // every hour: w
   bool a = fetchHomeAqi();                                      // AIR left the map for the forecast page (Mat, 2026-12-08)
   extrasOk = b; if (a && b && d) extrasMs = millis();
   return b;
-}
-// Air quality at home: now, and each day's highest hourly US AQI for 3 days (forecast page).
-bool fetchHomeAqi() {
-  String url = String("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=") + String(HOME_LAT, 4) + "&longitude=" + String(HOME_LON, 4) +
-               "&current=us_aqi&hourly=us_aqi&forecast_days=3&timezone=America%2FLos_Angeles";
-  int code = 0; String body = netGet(url, "", "", 15000, &code);
-  Serial.printf("GET air quality -> %d, %d bytes\n", code, body.length());
-  if (body.isEmpty()) return false;
-  String cur = jsonSection(body, "current"), hourly = jsonSection(body, "hourly");
-  wx.aqiNow = jsonNum(cur, "us_aqi");
-  static String t[72], v[72]; int n = jsonArr(hourly, "time", t, 72); jsonArr(hourly, "us_aqi", v, 72);
-  for (int d = 0; d < 3; d++) wx.dAqi[d] = NAN;
-  if (n == 0) return !isnan(wx.aqiNow);
-  for (int i = 0; i < n; i++) {                                // hourly from local midnight today: 24 per day
-    float x = numOrNan(v[i]); if (isnan(x)) continue;
-    int d = min(2, i / 24);
-    if (isnan(wx.dAqi[d]) || x > wx.dAqi[d]) wx.dAqi[d] = x;
-  }
-  return true;
 }
 #endif

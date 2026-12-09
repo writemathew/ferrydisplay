@@ -53,7 +53,8 @@ struct AspectHit { double d; int a, b, kind; };
 struct Fnt { const GFXfont* f; int asc; int px; };          // pre-rendered font; asc = ascender line above the baseline
 struct RouteDef { const char* code; const char* title; const char* a; const char* b; int idA, idB; };   // WSDOT terminal ids
 struct TideEvt { time_t t; float v; char type; };            // type 'H' or 'L'
-struct CalEvt { time_t t; bool allDay; char title[36]; };    // t = local wall-clock seconds (not UTC), see calendar.ino
+struct CalEvt { time_t t; bool allDay; char title[36]; };
+struct CalItem { const CalEvt* e; bool little; };            // calendar list row: an event or a Little Thing    // t = local wall-clock seconds (not UTC), see calendar.ino
 struct PageDef { const char* name; void (*draw)(); String (*sig)(); bool legacy; };
 struct IcsEvt { long start; bool allDay, cancelled; String title, rrule; long ex[6]; int nEx; };   // calendar.ino parser state
 // Rotation helper for the ferry map's boat shapes (ferry_b.ino): x forward, y to starboard.

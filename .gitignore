@@ -11,3 +11,5 @@ out/
 outp4/
 __pycache__/
 *.bak
+outcp/
+outrl/

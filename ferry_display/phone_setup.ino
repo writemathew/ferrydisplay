@@ -39,6 +39,7 @@ void loadConfig() {
   cfgDark  = p.getUChar("dark", 1);
   cfgPin   = p.getString("pin", "");
   cfgNudges = p.getUChar("nudges", 1);
+  cfgMapRoute = constrain((int)p.getUChar("maproute", 4), 0, WSF_NROUTES - 1);
   cfgBday  = p.getString("bday", "");
   cfgBtime = p.getString("btime", "");
   cfgSign  = p.getUChar("sign", 3);
@@ -58,7 +59,7 @@ void saveConfig() {
   p.putString("place", cfgPlace); p.putString("wsdot", cfgWsdot); p.putString("ical", cfgIcal); p.putString("astro", cfgAstro);
   p.putFloat("lat", HOME_LAT); p.putFloat("lon", HOME_LON); p.putUChar("dark", cfgDark);
   p.putString("bday", cfgBday); p.putString("btime", cfgBtime); p.putUChar("sign", cfgSign); p.putUChar("voice", cfgVoice);
-  p.putUChar("nudges", cfgNudges); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
+  p.putUChar("nudges", cfgNudges); p.putUChar("maproute", cfgMapRoute); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
   p.putUChar("blwake", cfgBlWake); p.putUChar("blsleep", cfgBlSleep);
   p.putString("blfrom", cfgBlFrom); p.putString("blto", cfgBlTo); p.putString("slfrom", cfgSlFrom); p.putString("slto", cfgSlTo);
   p.end();
@@ -230,10 +231,8 @@ String settingsForm(bool setupMode) {
   h += "<h2>WSDOT FERRY KEY</h2><label><input type=text name=wsdot autocomplete=off placeholder=\"" + masked(cfgWsdot) + "\"></label>";
   h += "<div class=note><a href=\"https://wsdot.wa.gov/traffic/api/\">Get a free key</a> - about 2 minutes, emailed to you. Leave blank to keep the saved one.</div>";
   h += "<h2>CALENDAR LINK - OPTIONAL</h2><label><input type=url name=ical autocomplete=off placeholder=\"" + masked(cfgIcal) + "\"></label>";
-#if BOARD_NATIVE
   h += "<input type=hidden name=nudgeform value=1><label class=row><input type=checkbox name=nudges" + String(cfgNudges ? " checked" : "") +
        "><span>Little Things: one or two small suggestions a day</span></label>";
-#endif
   h += "<div class=note>Google Calendar: Settings &rsaquo; your calendar &rsaquo; Secret address in iCal format. Type <b>none</b> to remove it.</div>";
   h += "<h2>HOROSCOPE</h2><label>Birthday<input type=date name=bday value=\"" + htmlEsc(cfgBday) + "\"></label>";
   h += "<label>Birth time - optional<input type=time name=btime value=\"" + htmlEsc(cfgBtime) + "\"></label>";
@@ -275,6 +274,9 @@ String settingsForm(bool setupMode) {
     h += "<label><input type=radio name=route value=" + String(i) + (i == routeSel ? " checked" : "") + "> " + ROUTES[i].title + "</label>";
   h += "</div><h2>FERRY MAP</h2><div class=chips><label><input type=radio name=dark value=1" + String(cfgDark ? " checked" : "") +
        "> Dark water</label><label><input type=radio name=dark value=0" + String(cfgDark ? "" : " checked") + "> Light water</label></div>";
+  h += "<label>Map opens on<select name=maproute>";                 // the ferry map's home route (2026-12-09)
+  for (int i = 0; i < WSF_NROUTES; i++) h += "<option value=" + String(i) + (i == cfgMapRoute ? " selected" : "") + ">" + WSF_ROUTES[i].title + "</option>";
+  h += "</select></label><div class=note>On the display, " BTN_OK " steps through the other routes.</div>";
   h += "<button>" + String(setupMode ? "Save and connect" : "Save") + "</button></form>";
   if (!setupMode) {
     h += "<h2 id=fw>FIRMWARE</h2><div class=note>Version " FW_VERSION ". Download the newest <b>.bin</b> from the project's GitHub Releases page, then upload it here. "
@@ -311,9 +313,7 @@ void handleSave() {
   String k = server.arg("wsdot"); k.trim(); if (k.length()) cfgWsdot = k;
   String ic = server.arg("ical"); ic.trim(); if (ic == "none") cfgIcal = ""; else if (ic.length()) cfgIcal = ic;
   String as = server.arg("astro"); as.trim(); if (as == "none") cfgAstro = ""; else if (as.length()) cfgAstro = as;
-#if BOARD_NATIVE
   if (server.hasArg("nudgeform")) { cfgNudges = server.hasArg("nudges") ? 1 : 0; nudgeDay = -1; }   // checkbox: absent = off
-#endif
   if (server.hasArg("bday")) { String b = server.arg("bday"); b.trim(); cfgBday = b.length() == 10 ? b : String(""); }
   if (server.hasArg("btime")) { String b = server.arg("btime"); b.trim(); cfgBtime = b.length() >= 5 ? b.substring(0, 5) : String(""); }
   if (server.hasArg("sign")) cfgSign = constrain((int)server.arg("sign").toInt(), 0, 11);
@@ -333,6 +333,7 @@ void handleSave() {
   uint16_t mask = 0;
   for (int i = 0; i < NPG; i++) if (server.hasArg("pg" + String(i))) mask |= 1 << i;
   if (mask) pgMask = mask;
+  if (server.hasArg("maproute")) { cfgMapRoute = constrain((int)server.arg("maproute").toInt(), 0, WSF_NROUTES - 1); fView = cfgMapRoute; }
   if (server.hasArg("route")) routeSel = constrain((int)server.arg("route").toInt(), 0, NROUTES - 1);
   if (server.hasArg("dark")) cfgDark = server.arg("dark").toInt() ? 1 : 0;
   saveConfig(); saveSettings();

@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.9.2"
+#define FW_VERSION "1.10.0"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -95,6 +95,10 @@ float HOME_LAT = 47.6262, HOME_LON = -122.5212;
 String LOC_NAME = "BAINBRIDGE";
 String cfgName, cfgSsid, cfgPass, cfgPlace, cfgWsdot, cfgIcal, cfgAstro, cfgPin;
 uint8_t cfgNudges = 1;                       // Little Things calendar on (phone settings)
+#define NUDGE_MAX 32                           // Little Things loaded: two weeks, up to two a day
+CalEvt nudge[NUDGE_MAX]; int nNudge = 0; long nudgeDay = -1;
+long calSel = -1;                              // calendar: selected day number, -1 = "coming up" (Mat, 2026-12-09)
+uint32_t calSelMs = 0;                         // when the day was picked: back to "coming up" after 2 min
 uint8_t cfgDark = 1;
 String cfgBday, cfgBtime;                    // horoscope: birthday "YYYY-MM-DD", optional birth time "HH:MM"
 uint8_t cfgSign = 3, cfgVoice = 0;          // sign used when no birthday (3 = Cancer); voice 0 = rotate daily, 1..4 = fixed
@@ -133,18 +137,23 @@ Boat boats[4]; int nBoats = 0;
 VBoat allB[28]; int nAllB = 0;                                     // every in-service boat (all-routes map)
 TDep tdep[23][6]; int ntdep[23]; uint32_t tdepMs[23];               // next departures per terminal id (0 = not fetched)
 int fView = 4;                                                       // ferry page view: -1 all routes, else WSF_ROUTES index (4 = Bainbridge)
+uint32_t fViewMs = 0;                                                // when the route view was last changed
+uint8_t cfgMapRoute = 4;                                             // ferry map's home route (phone settings, 2026-12-09)
+int homeView() { return cfgMapRoute; }
 Sailing fromSea[3], fromBbi[3]; int nSea = 0, nBbi = 0;           // Seattle-Bainbridge, 3 each (ferry map page)
 Sailing schedA[7], schedB[7]; int nSchedA = 0, nSchedB = 0;       // selected route, 7 each (sailings page)
 bool dataOk = false, schedOk = false;
 WeatherData wx; bool wxOk = false;
 RadarData rd; bool rdOk = false;
-#if BOARD_NATIVE
-// Zoomed-out (Puget Sound) box for the P4 rain map; matches the 'region' view in tools/genwsfmaps.py (Mat, 2026-12-08).
+// Zoomed-out (Puget Sound) box for the rain map; matches the 'region' view in tools/genwsfmaps.py (Mat, 2026-12-08).
+// All boards since 2026-12-09 (e-paper catch-up): the 1-bit pages use it too.
 const float R2_LAT0 = 48.95, R2_LAT1 = 46.95, R2_LON0 = -124.75, R2_LON1 = -120.775;   // = 124.75 W + 525 px / 132.074 px per degree
-bool extrasOk = false;                                              // air + water layers loaded
 int fcView = 0;                                                     // forecast page: 0 today, 1 three days + 10-day outlook
-int boatCard = -1; uint32_t boatCardMs = 0; int tapVessel[8];          // boat card open (VESSELS index), boats tapped this frame
-RadarData rd2; bool rd2Ok = false; int rainZoom = 0; int rainLayer = 0;   // layer: 0 rain, 1 temp, 2 wind, 3 air, 4 water            // zoomed-out rain map: 0 Kitsap, 1 Puget Sound
+RadarData rd2; bool rd2Ok = false; int rainZoom = 0; int rainLayer = 0;   // zoom: 0 Kitsap, 1 Puget Sound; layer: 0 rain, 1 temp, 2 wind, 3 air (unused), 4 water (P4)
+int boatCard = -1; uint32_t boatCardMs = 0;                          // boat card open (VESSELS index)
+#if BOARD_NATIVE
+bool extrasOk = false;                                              // water layer loaded
+int tapVessel[8];                                                   // boats tapped this frame
 #endif
 Horoscope hs; bool hsOk = false;
 TideEvt tides[16]; int nTides = 0; bool tideOk = false;
@@ -438,10 +447,8 @@ bool taskFerry() {
     }
   }
   (void)n;
-#if BOARD_NATIVE
-  if (ok && fView >= 0 && fView != 4)                          // a route view is open: its terminals' departures, fresh
+  if (ok && fView >= 0 && fView != 4 && page == 0)              // a route view is open: its terminals' departures, fresh (all boards since 2026-12-09)
     for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) { int id = WSF_ROUTES[fView].term[k]; if (!tdepMs[id] || millis() - tdepMs[id] > 50000UL) fetchTermDeps(id); }
-#endif
   if (ok) routeCacheStore(routeSel, schedA, nSchedA, schedB, nSchedB);
   dataOk = ok; schedOk = ok || schedOk;
   return ok;
@@ -454,11 +461,21 @@ String clockSig(int gran) {
 }
 // Ferry page signature in three parts, one per screen band, so only the changed band is redrawn.
 void ferryRegions(String* r) {
-  r[0] = nowStr();                                                     // header clock
-  r[1] = String(cfgDark) + String(dataOk ? 1 : 0);                     // map: boats, tags
+  String view = String(fView) + "," + String(boatCard) + "|";         // another route or a boat card: every band changes
+  if (!BOARD_NATIVE && (boatCard >= 0 || (fView >= 0 && fView != 4))) {
+    long h = 0; String code = WSF_ROUTES[fView >= 0 ? fView : 4].code;
+    for (int i = 0; i < nAllB; i++) if (allB[i].route == code || boatCard >= 0) h += (long)(allB[i].lat * 2e4) + (long)(allB[i].lon * 2e4) + allB[i].late * 7 + allB[i].atDock;
+    r[0] = view + nowStr(); r[1] = view + String(h) + String(cfgDark); r[2] = view + String(nowMinutes());
+    if (fView >= 0) for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) { int id = WSF_ROUTES[fView].term[k]; r[2] += String(tdepMs[id] ? 1 : 0) + String(ntdep[id]);
+      for (int i = 0; i < ntdep[id] && i < 3; i++) r[2] += tdep[id][i].time + String(tdep[id][i].cars) + (tdep[id][i].cxl ? "x" : ""); }
+    if (boatCard >= 0) { r[0] = r[1] = r[2] = view + String(h) + clockSig(5); }
+    return;
+  }
+  r[0] = view + nowStr();                                              // header clock
+  r[1] = view + String(cfgDark) + String(dataOk ? 1 : 0);              // map: boats, tags
   for (int i = 0; i < nBoats; i++)
     r[1] += boats[i].name + String(int(projX(boats[i].lon))) + "," + String(int(projY(boats[i].lat))) + String(boats[i].estimated ? 1 : 0) + String(boats[i].late) + boats[i].eta;
-  r[2] = String(nowMinutes()) + String(dataOk ? 1 : 0);                // sailings bar: countdowns change every minute
+  r[2] = view + String(nowMinutes()) + String(dataOk ? 1 : 0);         // sailings bar: countdowns change every minute
   for (int i = 0; i < nSea; i++) r[2] += fromSea[i].time + String(fromSea[i].cars) + String(fromSea[i].cancelled ? 1 : 0);
   for (int i = 0; i < nBbi; i++) r[2] += fromBbi[i].time + String(fromBbi[i].cars) + String(fromBbi[i].cancelled ? 1 : 0);
 }
@@ -479,15 +496,13 @@ String schedSigA() {
 }
 String weatherSigA() {
   String s = weatherSignature() + clockSig(5) + indoorText();
-#if BOARD_NATIVE
   s += String(fcView) + String(wx.nD) + String(wx.aqiNow);         // forecast view + daily data
   for (int i = 0; i < wx.nD; i++) s += String(wx.dHi[i]) + wx.dCode[i];
-#endif
   return s;
 }
 String radarSigA() { return radarSignature() + clockSig(10); }
 String calSigA() {
-  String s = clockSig(30) + String(calOk ? 1 : 0);
+  String s = clockSig(30) + String(calOk ? 1 : 0) + String(calSel) + String(nNudge) + String(cfgNudges) + (cfgIcal.length() ? "i" : "");
   for (int i = 0; i < nCal; i++) s += String((long)cal[i].t) + cal[i].title;
   return s;
 }
@@ -612,9 +627,11 @@ bool runTask(int t) {
     case T_FERRY: return taskFerry();
     case T_ROUTES: return taskRoutes();
     case T_WEATHER: { bool a = fetchWeather(); wxOk = a; bool b = fetchRadar(); rdOk = b;
-#if BOARD_NATIVE
       { bool c = fetchRadarBox(R2_LAT0, R2_LAT1, R2_LON0, R2_LON1, rd2); if (c) rd2Ok = true; }   // keep the last good wide grid
-      fetchLayerExtras();
+#if BOARD_NATIVE
+      fetchLayerExtras();                                         // water grids + air quality, hourly
+#else
+      { static uint32_t aqMs = 0; if (!aqMs || millis() - aqMs > 3600000UL) { if (fetchHomeAqi()) aqMs = millis(); } }   // air quality, hourly
 #endif
       return a && b; }
     case T_TIDES: { tideOk = fetchTides(); return tideOk; }
@@ -645,7 +662,7 @@ void runTasks() {
 }
 
 // ---------- input ----------
-enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW };
+enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY };
 int evArg = 0;                                   // EV_GOTO: page, EV_ROUTE: route, EV_HOUR: rain hour, EV_PICK: manager row (touch boards)
 bool anyKeyDown() {
   return digitalRead(KEY_HOME) == LOW || digitalRead(KEY_EXIT) == LOW || digitalRead(KEY_PREV) == LOW ||
@@ -692,6 +709,7 @@ int actionEvent(int act) {
   if (act >= HA_BOAT0 && act < HA_BOAT0 + 8) { evArg = tapVessel[act - HA_BOAT0]; return evArg >= 0 ? EV_BOAT : EV_NONE; }
   if (act == HA_CARDX) return EV_CARDX;
   if (act == HA_GEAR) return EV_GEAR;
+  if (act > HA_DAY0 && act <= HA_DAY0 + 31) { evArg = act - HA_DAY0; return EV_DAY; }   // calendar: tap a day
   if (act == HA_FCVIEW0 || act == HA_FCVIEW0 + 1) { evArg = act - HA_FCVIEW0; return EV_FCVIEW; }
   if (act >= HA_ROW0 && act < HA_ROW0 + NPG) { evArg = act - HA_ROW0; return EV_PICK; }
   switch (act) {
@@ -906,7 +924,7 @@ void setup() {
   loadQuoteSwap();
   loadConfig();
   BOOT_TRACE("boot: wifi");
-  page = firstPage();
+  page = firstPage(); fView = homeView();
   if (cfgSsid.length() == 0) runSetup("Welcome. Scan the code with your phone camera to set up this display.");
   else if (!connectWifi()) runSetup(String("Couldn't reach ") + cfgSsid + ". Fix the WiFi here, or " + HINT_WIFI_RETRY + ".");
   configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
@@ -960,10 +978,41 @@ void uiStep(bool nested) {
     else if (ev == EV_FCVIEW) { fcView = evArg; pendingDraw = true; drawAt = millis(); }
     else if (ev == EV_GEAR) { pendingDraw = false; enterManager(); }          // settings gear (Mat, 2026-12-08): the page manager
 #endif
+    else if (ev == EV_DAY && page == 4) {                          // calendar (P4): tap a day; tap it again for "coming up"
+      struct tm lt; getLocalTime(&lt, 50); long d = daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, evArg);
+      calSel = d == calSel ? -1 : d; calSelMs = millis(); pendingDraw = true; drawAt = millis();
+    }
+    else if ((ev == EV_OK || ev == EV_EXIT) && page == 0 && !BOARD_NATIVE) {   // ferry: OK next route, EXIT boat cards (2026-12-09)
+      if (boatCard >= 0 && ev == EV_OK) boatCard = -1;                         // a card is open: OK closes it
+      else if (ev == EV_OK) {
+        static const int order[WSF_NROUTES] = {5, 6, 7, 0, 1, 2, 3, 4};      // from Bainbridge, south, then round from the north
+        int cur = fView < 0 ? 4 : fView, nx = 4; for (int i = 0; i < WSF_NROUTES; i++) if (order[i] == cur) nx = order[(i + 1) % WSF_NROUTES];
+        fView = nx; fViewMs = millis();
+        if (nx != 4) for (int k = 0; k < WSF_ROUTES[nx].nTerm; k++) if (!tdepMs[WSF_ROUTES[nx].term[k]]) { taskDue[T_FERRY] = millis() + 300; break; }
+      } else {
+        int list[8], n = ferryBoatsE(list, 8), at = -1; for (int i = 0; i < n; i++) if (list[i] == boatCard) at = i;
+        boatCard = boatCard < 0 ? (n ? list[0] : -1) : at >= 0 && at + 1 < n ? list[at + 1] : -1;
+        boatCardMs = millis();
+      }
+      pendingDraw = true; drawAt = millis() + 60;
+    }
+    else if ((ev == EV_OK || ev == EV_EXIT) && page == 2 && !BOARD_NATIVE) {   // weather: today <-> 3 days + days 4-10
+      fcView = ev == EV_EXIT ? 0 : 1 - fcView; pendingDraw = true; drawAt = millis() + 60;
+    }
+    else if ((ev == EV_OK || ev == EV_EXIT) && page == 4) {        // calendar: OK steps through the next two weeks, EXIT goes back
+      long today = nowWall() / 86400L;
+      if (ev == EV_EXIT) calSel = -1;
+      else calSel = calSel < 0 ? today : calSel + 1 > today + 13 ? -1 : calSel + 1;
+      calSelMs = millis(); pendingDraw = true; drawAt = millis() + 120;
+    }
     else if (ev == EV_ROUTE) {
       if (evArg != routeSel) { routeSel = constrain(evArg, 0, NROUTES - 1); saveSettings();
         if (!routeCacheLoad(routeSel)) { nSchedA = nSchedB = 0; schedOk = false; }   // cached: shows at once
         taskDue[T_FERRY] = millis() + 1500; pendingDraw = true; drawAt = millis(); }
+    }
+    else if (ev == EV_EXIT && page == 3 && !BOARD_NATIVE) {         // weather map: next map (Kitsap rain, temp, wind, then the Sound)
+      int k = rainZoom * 3 + (rainLayer == 1 || rainLayer == 2 ? rainLayer : 0); k = (k + 1) % 6;
+      rainZoom = k / 3; rainLayer = k % 3; pendingDraw = true; drawAt = millis() + 60;
     }
     else if (ev == EV_OK || ev == EV_EXIT) {                       // EXIT does the same as OK (firmer button)
       if (page == 3) { radarHour = (radarHour + 1) % 4; pendingDraw = true; drawAt = millis() + 120; }
@@ -976,9 +1025,12 @@ void uiStep(bool nested) {
       }
     }
   }
-#if BOARD_NATIVE
   if (boatCard >= 0 && millis() - boatCardMs > 30000UL) { boatCard = -1; pendingDraw = true; drawAt = millis(); }   // card closes itself after 30 s
+#if !BOARD_NATIVE
+  if (fView != homeView() && page == 0 && millis() - fViewMs > 300000UL && millis() - lastKeyMs > 300000UL) { fView = homeView(); pendingDraw = true; drawAt = millis(); }   // back to the home route after 5 min
 #endif
+  { static int lastPage = -1; if (page != lastPage) { lastPage = page; calSel = -1; if (!BOARD_NATIVE) fcView = 0; } }   // page views reset when leaving            // a picked day resets when leaving the calendar
+  if (calSel >= 0 && millis() - calSelMs > 120000UL) { calSel = -1; pendingDraw = true; drawAt = millis(); }   // and after 2 min
   if (pendingDraw && (int32_t)(millis() - drawAt) >= 0) { pendingDraw = false; refreshIfChanged(); }
   blPoll();                                                          // backlight: night dim, sleep, tap to wake
 }

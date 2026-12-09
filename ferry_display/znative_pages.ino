@@ -581,7 +581,8 @@ static String moonNextStr() {                                // when the Moon en
   for (time_t t = t0 + 3600; t < t0 + 4 * 86400; t += 3600) if ((int)(bodyLon(B_MOON, dayNumber(t)) / 30) != s0) {
     time_t a = t - 3600, b = t; for (int k = 0; k < 8; k++) { time_t m = (a + b) / 2; if ((int)(bodyLon(B_MOON, dayNumber(m)) / 30) != s0) b = m; else a = m; }
     struct tm lt, nt; localtime_r(&t0, &nt); localtime_r(&b, &lt);
-    String when = lt.tm_yday == nt.tm_yday ? hm12t(b) : String(lt.tm_yday == nt.tm_yday + 1 ? "tmrw " : "") + hm12t(b);
+    const char* wd[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};    // the day, not "tmrw" (Mat, 2026-12-08)
+    String when = String(lt.tm_yday == nt.tm_yday ? "today" : wd[lt.tm_wday]) + " " + hm12t(b);
     when.replace(" PM", "p"); when.replace(" AM", "a");           // compact: fits the narrow column
     return String("\xE2\x86\x92 ") + SIGN_NAME[(s0 + 1) % 12] + " " + when;
   }
@@ -740,8 +741,8 @@ static void windDirOverlay(RadarData& r, int h, bool wide) {
       for (int k = 0; k < 16; k++) {
         if (x < 2 || x > RM_W - 2 || y < 2 || y > RM_H - 2) break;
         if ((y < 54 && x < 300) || (y > RM_H - 56)) break;       // keep clear of the layer buttons and the legend row
-        { float hx = wide ? (HOME_LON - WSF_VIEWS[WSF_NVIEWS - 1].lon0) * WSF_VIEWS[WSF_NVIEWS - 1].kx : rProjX(HOME_LON) * RM_W / 400;
-          float hy = wide ? (WSF_VIEWS[WSF_NVIEWS - 1].lat1 - HOME_LAT) * WSF_VIEWS[WSF_NVIEWS - 1].ky : rProjY(HOME_LAT) * RM_H / 300;
+        { float hx = wide ? (HOME_LON - WSF_VIEWS[WSF_REGION].lon0) * WSF_VIEWS[WSF_REGION].kx : rProjX(HOME_LON) * RM_W / 400;
+          float hy = wide ? (WSF_VIEWS[WSF_REGION].lat1 - HOME_LAT) * WSF_VIEWS[WSF_REGION].ky : rProjY(HOME_LAT) * RM_H / 300;
           if (x > hx - (wide ? 80 : 16) && x < hx + (wide ? 16 : 80) && fabsf(y - hy) < 16) break; }   // and the HOME marker
         px[n] = x; py[n] = y + HDR_H; n++;
         float dx, dy; dirAt(r, h, x * 400 / RM_W, y * 300 / RM_H, dx, dy); x += dx * 5; y += dy * 5;
@@ -764,7 +765,7 @@ static const TownT TOWNS_W[] = {{"Seattle", 47.606, -122.332, 8, -2}, {"Bremerto
   {"Port Angeles", 48.118, -123.430, -8, -4}, {"Victoria", 48.428, -123.365, 8, -4}, {"Bellingham", 48.750, -122.478, 8, 18}, {"Aberdeen", 46.975, -123.815, 8, -4},
   {"Neah Bay", 48.368, -124.625, 8, -4}, {"La Push", 47.909, -124.637, 8, 20}};   // Mt Olympus tried and dropped (Mat, 2026-12-08)
 static void tempTowns(RadarData& r, int h, bool wide) {
-  const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];
+  const WsfView& v = WSF_VIEWS[WSF_REGION];
   const TownT* T = wide ? TOWNS_W : TOWNS_K; int n = wide ? sizeof(TOWNS_W) / sizeof(TownT) : sizeof(TOWNS_K) / sizeof(TownT);
   for (int i = 0; i < n; i++) {
     float x, y, gx, gy;                                            // map pixel, and grid coordinate (0..399, 0..299)
@@ -809,7 +810,7 @@ static void drawRainN() {
   int h = min(radarHour, max(0, r.nHours - 1));
   { static const char* T[5] = {"RAIN & CLOUD", "TEMPERATURE", "WIND SPEED", "AIR QUALITY", "WATER TEMP"};
     header(String(T[rainLayer]) + (wide ? "  \xC2\xB7  PUGET SOUND" : "  \xC2\xB7  KITSAP")); }
-  if (wide) drawCovMap(WSF_VIEWS[WSF_NVIEWS - 1], 0, HDR_H, C_LAND2, C_SEA, C_COAST, 2000);   // the 'region' view
+  if (wide) drawCovMap(WSF_VIEWS[WSF_REGION], 0, HDR_H, C_LAND2, C_SEA, C_COAST, 2000);   // the 'region' view
   LScale sc = rainLayer > 0 ? layerScale(rainLayer, r, h) : LScale{0, 1, 1, COL_TEMP, 7, ""};
   for (int oy = 0; oy < RM_H; oy++) {
     float fy = (oy + 0.5f) * 300 / RM_H - 0.5f; int y0 = (int)floorf(fy); float wy = fy - y0;
@@ -844,7 +845,7 @@ static void drawRainN() {
   // Wind: one arrow only, in the side panel (Mat, 2026-12-08). Replaces the map-wide arrows of 1.7.2.
   float hx, hy;
   if (wide) {
-    const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];
+    const WsfView& v = WSF_VIEWS[WSF_REGION];
     struct { const char* n; float lat, lon; } towns[] = {{"SEATTLE", 47.606, -122.332}, {"TACOMA", 47.253, -122.444}, {"EVERETT", 47.979, -122.202},
       {"PORT ANGELES", 48.118, -123.430}, {"VICTORIA", 48.428, -123.365}};
     if (rainLayer != 1) for (auto& t : towns) {                     // temperature layer: town chips with temps instead (below)
@@ -880,7 +881,7 @@ static void drawRainN() {
     for (int i = 0; i < 4; i++) { NC.rrect(lx, HDR_H + RM_H - 29, 14, 10, 2, lc[i]); lx += 20 + NC.text(lx + 20, HDR_H + RM_H - 19, ln[i], NF_R13, C_SOFT) + 14; }
   } else layerLegend(sc);
   if (ok && rainLayer == 1 && wide) {                              // Ocean Shores sits under the scale bar: chip above it, elbow line to the town
-    const WsfView& v = WSF_VIEWS[WSF_NVIEWS - 1];                  // (Mat, 2026-12-08: "ocean shores with a little line to it")
+    const WsfView& v = WSF_VIEWS[WSF_REGION];                  // (Mat, 2026-12-08: "ocean shores with a little line to it")
     float x = (-124.157f - v.lon0) * v.kx, my = (v.lat1 - 46.973f) * v.ky, y = my + HDR_H;
     float t = gridAt(r.temp[h], x * 400 / RM_W, my * 300 / RM_H);
     String nm = "Ocean Shores", tv = String((int)roundf(t)) + "\xC2\xB0";
@@ -974,38 +975,35 @@ static void drawCalendarN() {
   long first = daysFromCivil(y, m, 1); int fw = weekdayFromDays(first), nd = daysInMonth(y, m);
   for (int d = 1; d <= nd; d++) {
     int idx = fw + d - 1, rr = idx / 7, j = idx % 7, cx = GX + j * CW + CW / 2, cy = GY + 30 + rr * 46;
-    bool ev = false; for (int i = 0; i < nCal; i++) if ((long)(cal[i].t / 86400L) == first + d - 1) ev = true;
+    bool ev = calHasEvent(first + d - 1), sel = first + d - 1 == calSel;
     if (d == lt.tm_mday) NC.disc(cx, cy - 5, 17, C_ACCENT);
+    if (sel) { NC.ring(cx, cy - 5, 19, 2.0f, C_TEXT); }
     NC.text(cx, cy + 1, String(d), NF_R16, d == lt.tm_mday ? C_BAR : d < lt.tm_mday ? C_FAINT : C_TEXT, 'm');
     if (ev) NC.disc(cx, cy + 15, 2.5f, C_LATE);
+    hit(GX + j * CW, cy - 28, CW, 46, HA_DAY0 + d);                // tap a day (Mat, 2026-12-08)
   }
-  // coming up: the real calendar plus Little Things (today and tomorrow), merged by day; suggestions first in a day
+  // right side: "coming up" (Little Things today and tomorrow + events), or the tapped day. No "add your link" hint (Mat, 2026-12-08)
   const int EX = 380, EW = 396;
-  labelC(EX + 14, 66, "COMING UP", C_DIM, 'l');
   long today = daysFromCivil(y, m, lt.tm_mday);
-  if (nudgeDay != today) loadNudges();
-  struct Item { const CalEvt* e; bool little; } it[8]; int ni = 0, a = 0, b = 0;
-  while (ni < 5 && (a < nNudge || b < nCal)) {
-    bool takeN = a < nNudge && (b >= nCal || (long)(nudge[a].t / 86400L) <= (long)(cal[b].t / 86400L));
-    if (takeN) it[ni++] = {&nudge[a++], true}; else it[ni++] = {&cal[b++], false};
-  }
-  int yy = 78;
-  if (cfgIcal.length() == 0 && ni < 5) {                           // no link: say how to add one, under any suggestions
-    int ty = 78 + ni * 70 + 26;
-    NC.text(EX + 14, ty, "Add your calendar link", NF_M22, C_TEXT);
-    NC.text(EX + 14, ty + 26, "In phone settings. Hold the page tabs", NF_R16, C_DIM);
-    NC.text(EX + 14, ty + 48, "for the address and PIN.", NF_R16, C_DIM);
-  } else if (ni == 0) { NC.text(EX + 14, 104, calOk ? "Nothing scheduled" : "Loading calendar\xE2\x80\xA6", NF_M22, C_SOFT); return; }
   const char* wd[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  const char* mo3[12] = {"JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"};
+  bool picked = calSel >= 0;
+  if (picked) { int yr, mo, dd; civilFromDays(calSel, yr, mo, dd);
+    labelC(EX + 14, 66, calSel == today ? String("TODAY") : calSel == today + 1 ? String("TOMORROW") : String(wd[weekdayFromDays(calSel)]) + " " + dd + " " + mo3[mo - 1], C_ACCENT, 'l');
+    labelC(EX + EW - 14, 66, "TAP AGAIN FOR COMING UP", C_DIM, 'r'); }
+  else labelC(EX + 14, 66, "COMING UP", C_DIM, 'l');
+  CalItem it[5]; int ni = calItems(picked ? calSel : -1, it, 5);
+  if (ni == 0) { NC.text(EX + 14, 104, picked ? "Nothing that day" : calOk || cfgIcal.length() == 0 ? "Nothing scheduled" : "Loading calendar\xE2\x80\xA6", NF_M22, C_SOFT); return; }
+  int yy = 78;
   for (int i = 0; i < ni; i++) {
     const CalEvt& e = *it[i].e;
     long d = (long)(e.t / 86400L); int yr, mo, dd; civilFromDays(d, yr, mo, dd);
     String day = d == today ? String("TODAY") : d == today + 1 ? String("TOMORROW") : String(wd[weekdayFromDays(d)]) + " " + dd;
     long sod = e.t % 86400L;
     String tm_ = it[i].little ? String("LITTLE THING") : e.allDay ? String("ALL DAY") : hm12(sod / 60);
-    if (d == today) NC.rrect(EX, yy, EW, 64, 8, C_SEL);
-    labelC(EX + 14, yy + 22, day, d == today ? C_ACCENT : C_DIM, 'l');
-    labelC(EX + EW - 14, yy + 22, tm_, it[i].little ? C_RAIN : C_DIM, 'r');
+    if (!picked && d == today) NC.rrect(EX, yy, EW, 64, 8, C_SEL);
+    if (picked) labelC(EX + 14, yy + 22, tm_, it[i].little ? C_RAIN : C_DIM, 'l');
+    else { labelC(EX + 14, yy + 22, day, d == today ? C_ACCENT : C_DIM, 'l'); labelC(EX + EW - 14, yy + 22, tm_, it[i].little ? C_RAIN : C_DIM, 'r'); }
     const AAFont& tf = it[i].little ? NF_Q22 : NF_M18;
     NC.text(EX + 14, yy + 48, fitN(e.title, tf, EW - 28), tf, it[i].little ? C_SOFT : C_TEXT);
     yy += 70;

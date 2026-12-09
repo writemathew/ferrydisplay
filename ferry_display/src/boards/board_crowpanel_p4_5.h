@@ -25,6 +25,7 @@
 
 #define BTN_MENU  "MENU"
 #define BTN_OK    "OK"
+#define BTN_BACK  "EXIT"                    // second page action (2026-12-09)
 #define HINT_MGR       "UP / DOWN PICK A PAGE    SHOW / HIDE    MOVE"
 #define HINT_MGR_GRAB  "MOVING: UP / DOWN, THEN DROP"
 #define HINT_MGR_SAVE  "TAP SAVE"

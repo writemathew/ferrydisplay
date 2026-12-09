@@ -23,6 +23,7 @@
 
 #define BTN_MENU  "KEY"
 #define BTN_OK    "BOOT"
+#define BTN_BACK  "HOLD BOOT"               // second page action (2026-12-09)
 #define HINT_MGR       "KEY  NEXT    BOOT  SHOW/HIDE    HOLD BOOT  REORDER"
 #define HINT_MGR_GRAB  "MOVING: KEY, BOOT TO DROP"
 #define HINT_MGR_SAVE  "HOLD KEY  SAVE"

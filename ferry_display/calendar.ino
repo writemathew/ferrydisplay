@@ -98,11 +98,11 @@ bool occursOn(const IcsEvt& e, long d) {                       // d = day number
   return false;
 }
 
-#if BOARD_NATIVE
-// "Little Things" stock calendar (Mat, 2026-12-08): embedded iCal (tools/gennudges.py), read with the same parser.
-// Kept apart from the real calendar: today and tomorrow only, no dots on the month grid. Switch: phone settings.
+// "Little Things" stock calendar (Mat, 2026-12-08; all boards since 2026-12-09): embedded iCal (tools/gennudges.py), read with the same parser.
+// Kept apart from the real calendar: no dots on the month grid; "coming up" shows today and tomorrow, a selected
+// day shows its own (two weeks are loaded). Switch: phone settings.
 #include "nudges_ics.h"
-CalEvt nudge[6]; int nNudge = 0; long nudgeDay = -1; static bool icsNudge = false;
+static bool icsNudge = false;
 void loadNudges() {
   long today = nowWall() / 86400L; nNudge = 0; nudgeDay = today;
   if (!cfgNudges) return;
@@ -110,24 +110,38 @@ void loadNudges() {
   const char* p = NUDGES_ICS;
   while (*p) { const char* e = strchr(p, '\n'); if (!e) e = p + strlen(p); icsLine(String(p).substring(0, e - p)); p = *e ? e + 1 : e; }
   icsNudge = false;
-  Serial.printf("little things: %d for today and tomorrow\n", nNudge);
+  Serial.printf("little things: %d over two weeks\n", nNudge);
 }
 static void addNudge(long d, const String& title) {
-  if (nNudge >= 6) return;
+  if (nNudge >= NUDGE_MAX) return;
   int pos = nNudge; while (pos > 0 && nudge[pos - 1].t > d * 86400L) pos--;
   for (int i = nNudge; i > pos; i--) nudge[i] = nudge[i - 1];
   nudge[pos].t = (time_t)(d * 86400L); nudge[pos].allDay = true; strncpy(nudge[pos].title, title.c_str(), 35); nudge[pos].title[35] = 0; nNudge++;
 }
-#endif
+// Rows for the calendar list. day < 0: "coming up" (Little Things for today and tomorrow, then events, merged by
+// day, suggestions first in a day). day >= 0: that day only. Shared by every board (2026-12-09).
+int calItems(long day, CalItem* out, int maxN) {
+  long today = nowWall() / 86400L;
+  if (nudgeDay != today) loadNudges();
+  int n = 0, a = 0, b = 0;
+  while (n < maxN && (a < nNudge || b < nCal)) {
+    bool takeN = a < nNudge && (b >= nCal || (long)(nudge[a].t / 86400L) <= (long)(cal[b].t / 86400L));
+    const CalEvt* e = takeN ? &nudge[a++] : &cal[b++];
+    long d = (long)(e->t / 86400L);
+    if (day >= 0 ? d != day : (takeN && d > today + 1)) continue;
+    out[n++] = {e, takeN};
+  }
+  return n;
+}
+bool calHasEvent(long day) { for (int i = 0; i < nCal; i++) if ((long)(cal[i].t / 86400L) == day) return true; return false; }
+
 void finishEvent() {
-#if BOARD_NATIVE
   if (icsNudge) {
     if (ev.start < 0 || !ev.title.length()) return;
     long today = nowWall() / 86400L;
-    for (long d = today; d < today + 2; d++) if (occursOn(ev, d)) addNudge(d, ev.title);
+    for (long d = today; d < today + 14; d++) if (occursOn(ev, d)) addNudge(d, ev.title);
     return;
   }
-#endif
   if (!ev.cancelled && ev.start >= 0 && ev.title.length()) {
     long today = nowWall() / 86400L;
     if (ev.rrule.length() == 0) { if (ev.start / 86400L >= today && ev.start / 86400L < today + 14) addCal(ev.start, ev.allDay, ev.title); }

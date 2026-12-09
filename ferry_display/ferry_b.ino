@@ -88,6 +88,9 @@ void compassRose(int x, int y) {
 const int LATE_MIN = 3;   // tag a boat only when at least this many minutes behind
 
 void drawFerryB() {
+#if !BOARD_NATIVE
+  if (ferryPageE()) return;                                  // boat card or another route (ferry_e.ino, 2026-12-09)
+#endif
   bool dark = cfgDark;
   uint16_t fg = dark ? WHT : BLK, bg = dark ? BLK : WHT;
   // map
@@ -129,7 +132,8 @@ void drawFerryB() {
     drawBoatB(bxs[b], bys[b], bas[b], est, fg, bg);
   }
   // late boats: "+7 MIN" above, "ARR 6:09" below (E3); flipped when the top tag would hit a terminal name or the header
-  {
+  // (B&W boards since 2026-12-09: placed with the boat names below instead)
+  if (BOARD_NATIVE) {
     int seen = 0;
     for (int i = 0; i < nBoats; i++) {
       float py0 = projY(boats[i].lat) + FB_DY; if (py0 < 26 || py0 > 218) continue;
@@ -149,6 +153,32 @@ void drawFerryB() {
     }
   }
   compassRose(360, 63);
+#if !BOARD_NATIVE
+  {   // boat names under the boats (2026-12-09), clear of the terminal names, late tags and each other
+    nEBox = 0;
+    for (int k = 0; k < 2; k++) { int j = k ? ROUTE_N - 1 : 0; int x = lroundf(routeX(j)), y = lroundf(routeY(j));
+      if (k) eReserve(x + 27, y - 6, x + 33 + tw(F_LAB, "BAINBRIDGE", 1), y + 8); else eReserve(x - 13 - tw(F_LAB, "SEATTLE", 1), y + 4, x - 7, y + 18); }
+    eReserve(334, 36, 388, 90);                                   // compass
+    eReserve(9, 204, 9 + tw(F_LAB, String(BTN_OK "  NEXT ROUTE   ") + DOT + "   " + BTN_BACK "  BOATS", 1) + 6, 216);   // hint chip
+    int seen = 0;
+    for (int i = 0; i < nBoats; i++) {
+      float py0 = projY(boats[i].lat) + FB_DY; if (py0 < 26 || py0 > 218) continue;
+      int b = seen++; if (b >= nb) break;
+      eReserve(lroundf(bxs[b]) - 15, lroundf(bys[b]) - 8, lroundf(bxs[b]) + 15, lroundf(bys[b]) + 8);
+    }
+    seen = 0;
+    for (int i = 0; i < nBoats; i++) {
+      float py0 = projY(boats[i].lat) + FB_DY; if (py0 < 26 || py0 > 218) continue;
+      int b = seen++; if (b >= nb) break;
+      int lx = lroundf(bxs[b]), ly = lroundf(bys[b]);
+      bool late = !boats[i].estimated && boats[i].late >= LATE_MIN;
+      if (late) ePlace(lx, ly, String("+") + boats[i].late + " MIN", -1, 24, 202, bg, fg, nullptr);
+      int nx = lx, ny = ePlace(lx, ly, upperS(boats[i].name), 1, 24, 202, fg, bg, &nx);
+      if (late && boats[i].eta.length()) ePlaceUnder(nx, ny, String("ARR ") + boats[i].eta, 202, fg, bg);
+    }
+    ferryHintE(fg, bg);
+  }
+#endif
 
   // bottom bar: next sailing large, then two more, car spaces under each
   display.fillRect(0, 221, 400, 79, WHT);
