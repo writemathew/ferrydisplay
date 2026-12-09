@@ -1,0 +1,145 @@
+# Rick Rubin voice. Format: MOON|SUN|reading. Original text, not quotations.
+Aries|Aries|There's a lot of energy today. You don't have to spend all of it. Notice what you'd do with only half.
+Aries|Taurus|The moon in Aries wants you to move fast. Move at your own speed. The work knows when it's ready.
+Aries|Gemini|Start before you feel ready. Readiness is a feeling, not a fact.
+Aries|Cancer|Something new wants to begin. Let it begin small, close to home.
+Aries|Leo|Trust the first instinct today. You can refine later. You can't recapture the spark.
+Aries|Virgo|Let go of getting it right. Getting it real matters more.
+Aries|Libra|Make a choice without asking anyone. See how it feels to trust yourself.
+Aries|Scorpio|Something wants to come out. Don't block it. Don't push it. Just stay out of its way.
+Aries|Sagittarius|Go toward what excites you. Excitement is information.
+Aries|Capricorn|Impatience is a signal. Listen to what it's pointing at.
+Aries|Aquarius|Try it now instead of planning it. The doing will teach you more.
+Aries|Pisces|A jolt can be a gift. Wake up and look around.
+Taurus|Aries|Slow is fine. Nothing true was ever rushed into being.
+Taurus|Taurus|Be in your body today. The best ideas often show up when you stop chasing them.
+Taurus|Gemini|Less input. More quiet. The answer is already in the room.
+Taurus|Cancer|Take care of the basics: food, rest, the people you love. The work comes from there.
+Taurus|Leo|You don't need to prove anything today. Just be present with it.
+Taurus|Virgo|Do one thing fully instead of many things partly.
+Taurus|Libra|Notice what feels good. Pleasure is a guide.
+Taurus|Scorpio|Hold on loosely. What's meant to stay will stay.
+Taurus|Sagittarius|Stay where you are. There's more here than you think.
+Taurus|Capricorn|Steady effort. No drama. That's how great work gets made.
+Taurus|Aquarius|Ground your ideas. Make one of them real enough to touch.
+Taurus|Pisces|Slow is fine. Sit with it one more day.
+Gemini|Aries|Your mind is busy. Pick one thought and follow it to the end.
+Gemini|Taurus|Listen to what people say, and what they don't.
+Gemini|Gemini|Too many voices. Find the quiet one underneath. That's yours.
+Gemini|Cancer|Say the thing you've been holding. Say it gently.
+Gemini|Leo|Curiosity over certainty. Ask more than you tell.
+Gemini|Virgo|Write it down without judging it. You can edit later. Today is for collecting.
+Gemini|Libra|Have the conversation. The connection is the point.
+Gemini|Scorpio|Stay light today. Not everything needs to go deep.
+Gemini|Sagittarius|Ask a better question. The answer will follow.
+Gemini|Capricorn|Allow yourself to be distracted once. It might be a door.
+Gemini|Aquarius|Connect two ideas that don't seem to belong together. See what happens.
+Gemini|Pisces|You don't need the words for it yet. Let it stay a feeling.
+Cancer|Aries|Rest is part of the process. Come home.
+Cancer|Taurus|Make something for the people closest to you. They are your real audience.
+Cancer|Gemini|Call someone who knew you before. Remember who you were.
+Cancer|Cancer|Feel first. The answer is already in the room; you just have to get quiet enough to hear it.
+Cancer|Leo|Let yourself be soft today. Softness is strength that doesn't need to announce itself.
+Cancer|Virgo|Take care of yourself the way you take care of the work.
+Cancer|Libra|Protect your space. Not everyone needs to come in.
+Cancer|Scorpio|Old feelings are coming up. Let them. They're part of the material.
+Cancer|Sagittarius|Home is also a place to explore. Look around with fresh eyes.
+Cancer|Capricorn|The moon in Cancer asks you to feel before you build. Do that first.
+Cancer|Aquarius|Make it personal. The personal is what connects us.
+Cancer|Pisces|Sit near water if you can. If not, a cup of tea will do.
+Leo|Aries|Be bold, but stay connected to why.
+Leo|Taurus|Make something beautiful just because it's beautiful.
+Leo|Gemini|Tell the story. Your voice matters more than you think.
+Leo|Cancer|Let yourself be seen today. It doesn't have to be big.
+Leo|Leo|Don't make it for an audience. Make it for yourself, and trust that's enough.
+Leo|Virgo|Let it be joyful. Precision can wait.
+Leo|Libra|Celebrate someone. Generosity comes back.
+Leo|Scorpio|Don't make it for an audience. Make it for the version of you who will hear it in ten years.
+Leo|Sagittarius|Play. The best work often feels like play.
+Leo|Capricorn|Take a moment to enjoy what you've built. Then get back to it.
+Leo|Aquarius|The moon in Leo asks for warmth. Bring your heart into the room.
+Leo|Pisces|Your dreams deserve to be shared. Share one.
+Virgo|Aries|Slow down enough to notice the details. They're where the magic hides.
+Virgo|Taurus|Clean up your space. A clear room helps a clear mind.
+Virgo|Gemini|Edit. Keep only what serves the work.
+Virgo|Cancer|Small acts of care count. Do a few.
+Virgo|Leo|Polish one thing. Just one.
+Virgo|Virgo|It doesn't have to be perfect. It has to be true.
+Virgo|Libra|Simplify. Then simplify again.
+Virgo|Scorpio|Strip it back. Whatever you're holding onto, see if it's better without it. It usually is.
+Virgo|Sagittarius|Prepare. Then let go of the preparation.
+Virgo|Capricorn|Good habits make good work. Check yours.
+Virgo|Aquarius|Pay attention to the small things today. They point to the big ones.
+Virgo|Pisces|Give the feeling a form. Any form.
+Libra|Aries|Consider another point of view before you act. Then act.
+Libra|Taurus|Beauty is a valid reason. Follow it.
+Libra|Gemini|Collaborate. Someone else may hear what you can't.
+Libra|Cancer|Make your space peaceful. Peace invites ideas.
+Libra|Leo|Share the spotlight. The work gets bigger.
+Libra|Virgo|Balance effort with ease. Both are needed.
+Libra|Libra|You can't decide by thinking harder. Decide by feeling.
+Libra|Scorpio|Be honest and kind at the same time. It's possible.
+Libra|Sagittarius|Bring someone with you. Shared experiences go deeper.
+Libra|Capricorn|Soften a rule you made for yourself. See what opens up.
+Libra|Aquarius|Fairness matters. So does feeling. Make room for both.
+Libra|Pisces|Let something be easy today.
+Scorpio|Aries|Go beneath the surface. The real thing is down there.
+Scorpio|Taurus|Let go of something. Make space.
+Scorpio|Gemini|Say less. Mean more.
+Scorpio|Cancer|Deep feelings are coming. They're not a problem. They're the source.
+Scorpio|Leo|Be honest about what you want, even if only to yourself.
+Scorpio|Virgo|Look at what you've been avoiding. It's lighter than it seems.
+Scorpio|Libra|One true sentence is worth a hundred polite ones.
+Scorpio|Scorpio|Go all the way in. Then come back out and rest.
+Scorpio|Sagittarius|Stay with the hard thing a little longer. Something's about to shift.
+Scorpio|Capricorn|Ask yourself why. Then ask again.
+Scorpio|Aquarius|Feel it instead of thinking about it.
+Scorpio|Pisces|Trust what you sense, even if you can't explain it.
+Sagittarius|Aries|Follow what feels alive.
+Sagittarius|Taurus|Take a different path today. Even a small one.
+Sagittarius|Gemini|Look for the big picture. The details can wait.
+Sagittarius|Cancer|Dream about somewhere new. Dreaming is a kind of going.
+Sagittarius|Leo|Share your enthusiasm. It's contagious in the best way.
+Sagittarius|Virgo|Let the plan breathe. Leave room for surprise.
+Sagittarius|Libra|Tell the truth. Gently, but tell it.
+Sagittarius|Scorpio|Let some light in. You've been underground a while.
+Sagittarius|Sagittarius|Wander. The best things aren't on the map.
+Sagittarius|Capricorn|Look up. Remember why you started.
+Sagittarius|Aquarius|Think bigger. Then take one small step.
+Sagittarius|Pisces|Trust the drift.
+Capricorn|Aries|Turn energy into discipline. Show up again tomorrow.
+Capricorn|Taurus|Keep going. Consistency is quiet magic.
+Capricorn|Gemini|Focus. One thing at a time.
+Capricorn|Cancer|Structure can be a form of care. Build something that holds you.
+Capricorn|Leo|Do the unglamorous work. It's what makes the rest possible.
+Capricorn|Virgo|Make a plan. Then be willing to throw it away.
+Capricorn|Libra|Commit. The work responds to commitment.
+Capricorn|Scorpio|Channel the intensity. Let it fuel the long haul.
+Capricorn|Sagittarius|Stay. There's something to learn from staying.
+Capricorn|Capricorn|Steady. Patient. That's the whole practice.
+Capricorn|Aquarius|Bring the idea down to earth. Give it a schedule.
+Capricorn|Pisces|Give your dream a little structure. It can take it.
+Aquarius|Aries|Try something you've never tried. See what happens.
+Aquarius|Taurus|Be open to an unexpected idea. Even a strange one.
+Aquarius|Gemini|Follow your curiosity wherever it goes.
+Aquarius|Cancer|Reach out to someone new. Community is part of the work.
+Aquarius|Leo|The group matters today. Listen to it.
+Aquarius|Virgo|Question one habit. Keep it only if it serves you.
+Aquarius|Libra|Step back and see the whole picture.
+Aquarius|Scorpio|Observe your feelings without getting lost in them.
+Aquarius|Sagittarius|Imagine the future. Then live a little of it now.
+Aquarius|Capricorn|Break a rule, carefully.
+Aquarius|Aquarius|You don't have to fit in. You just have to be honest.
+Aquarius|Pisces|Let your intuition and your ideas talk to each other.
+Pisces|Aries|You don't need to understand it. You just need to notice when it feels right.
+Pisces|Taurus|Rest. Dream. That's productive too.
+Pisces|Gemini|Words can wait. Listen to the feeling.
+Pisces|Cancer|Let yourself be moved by something today.
+Pisces|Leo|Do something kind that no one will see.
+Pisces|Virgo|Let it be messy. Mess is where things grow.
+Pisces|Libra|Soften. Let things blend.
+Pisces|Scorpio|Trust the dream. It knows something.
+Pisces|Sagittarius|Go with the current. You can always swim later.
+Pisces|Capricorn|Let a little magic into the structure.
+Pisces|Aquarius|Feel your way through instead of thinking your way through.
+Pisces|Pisces|Be a channel today. Get out of the way and let it come through.

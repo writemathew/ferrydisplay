@@ -1,0 +1,61 @@
+# Builds the firmware for every board on each push, and attaches one .bin per board to a GitHub Release
+# when a version tag (v1.2.0 ...) is pushed. If any board fails to compile, nothing is released.
+# Board options and core version are starting values: check the first run's log (to verify).
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - board: crowpanel42
+            define: BOARD_CROWPANEL42
+            fqbn: esp32:esp32:esp32s3:PSRAM=opi,FlashSize=8M,PartitionScheme=default_8MB,CDCOnBoot=default
+          - board: p4_5
+            define: BOARD_CROWPANEL_P4_5
+            fqbn: esp32:esp32:esp32p4:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=enabled
+          - board: rlcd42
+            define: BOARD_RLCD42
+            fqbn: esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=default
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Core and libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "GxEPD2" "Adafruit GFX Library" "U8g2" "ESP32_Display_Panel@1.0.4" "esp-lib-utils@0.2.3" "ESP32_IO_Expander@1.1.1"
+      - name: Compile ${{ matrix.board }}
+        run: |
+          arduino-cli compile --fqbn "${{ matrix.fqbn }}" \
+            --build-property "compiler.cpp.extra_flags=-D${{ matrix.define }}" \
+            --output-dir build/${{ matrix.board }} ferry_display
+          ver=$(grep -oP '#define FW_VERSION "\K[^"]+' ferry_display/ferry_display.ino)
+          cp build/${{ matrix.board }}/ferry_display.ino.bin nextboat-${{ matrix.board }}-$ver.bin
+          grep -c "NBBOARD:${{ matrix.board }};" nextboat-${{ matrix.board }}-$ver.bin   # the board tag must be in the file
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextboat-${{ matrix.board }}
+          path: nextboat-${{ matrix.board }}-*.bin
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: bins
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: bins/*.bin

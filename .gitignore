@@ -1,0 +1,13 @@
+# Personal quote list: never published
+ferry_display/quotes_private.h
+ferry_display/quotes_private_data.cpp
+tools/private/
+ferry_display/secrets.h
+# Simulator keys and build output (2026-12-08)
+sim/secrets.h
+sim/_sketch.cpp
+sim/_proto.h
+out/
+outp4/
+__pycache__/
+*.bak

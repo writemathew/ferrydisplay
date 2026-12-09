@@ -1,0 +1,145 @@
+# Brian Eno voice. Format: MOON|SUN|reading. Original text, not quotations.
+Aries|Aries|Two fires in one patch. Turn the gain down by a third and listen to what was hiding under the noise.
+Aries|Taurus|The moon is in Aries and wants a fast tempo. Keep your slow one. Let the two drift out of phase and see what pattern appears.
+Aries|Gemini|Start something you cannot finish today. Unfinished things keep generating; finished things stop.
+Aries|Cancer|A sudden impulse is knocking. Answer it, but from inside the house. Not every adventure needs a coat.
+Aries|Leo|Make the first mark quickly and badly. A blank page is a tyrant; a bad page is a collaborator.
+Aries|Virgo|The moon in Aries ignores your plan. Remove one step from the process and see whether anyone notices.
+Aries|Libra|Today rewards the decisive move. Choose the second option you thought of, not the first.
+Aries|Scorpio|Something sharp wants to surface. Let it be loud for one bar, then bring it back into the mix.
+Aries|Sagittarius|Go for a long walk with no destination. Movement is a kind of thinking that the desk cannot do.
+Aries|Capricorn|Impatience is information. Ask what it is telling you about the structure you have built.
+Aries|Aquarius|The moon is in Aries. Replace one theory with an experiment you can run before dinner.
+Aries|Pisces|A jolt today. Treat it like a dropped tape: an accident worth keeping.
+Taurus|Aries|Slow everything down to half speed. The interesting details live in the stretched-out middle.
+Taurus|Taurus|The moon is in Taurus. Do one thing with your hands that has no purpose. Purpose arrives later, if at all.
+Taurus|Gemini|Fewer channels. Mute everything but one sound and live with it for an hour.
+Taurus|Cancer|Make something warm and repetitive: bread, a loop, a long letter. Repetition is a form of care.
+Taurus|Leo|Instead of adding, subtract. The strongest version of today is the one with the most space in it.
+Taurus|Virgo|Tend the garden rather than redesign it. Gardens improve by small attentions, not big ideas.
+Taurus|Libra|Pay attention to texture today, not shape. How a thing feels is half of what it means.
+Taurus|Scorpio|The moon sits opposite you in Taurus. Let something stay exactly as it is. Stability can be a creative choice.
+Taurus|Sagittarius|Stay put and let the world come to you. Listen to the room until it starts to sound like music.
+Taurus|Capricorn|Build slowly, with good materials. A system made of patient parts outlasts a clever one.
+Taurus|Aquarius|Ground the idea in an object. If you can hold it, you can test it.
+Taurus|Pisces|Give the dream one physical form today, however small. A stone on the windowsill will do.
+Gemini|Aries|Two ideas want your attention. Run them at the same time and let them interfere.
+Gemini|Taurus|The moon is in Gemini. Have a conversation you would normally avoid. Treat it as field recording.
+Gemini|Gemini|Too many tabs open, inside and out. Close all but three. The fourth one was never important.
+Gemini|Cancer|Write to someone from your past. Do not edit the first draft. The mistakes are the honest part.
+Gemini|Leo|Swap roles with someone for an afternoon. Lead by following.
+Gemini|Virgo|Make a list, then shuffle it and work in that random order. Constraints you did not choose are often better than the ones you did.
+Gemini|Libra|The moon in Gemini makes two of everything. Leave a door open between your rooms and notice what drifts in. Honour the accident.
+Gemini|Scorpio|Talk about the surface today. Depth can listen in from underneath.
+Gemini|Sagittarius|The moon sits opposite you in Gemini. Ask a better question rather than give a better answer.
+Gemini|Capricorn|Interrupt your own routine once, on purpose. Routines are useful until they become a closed loop.
+Gemini|Aquarius|Connect two things that have no business together. The join is where the new idea lives.
+Gemini|Pisces|Let words be sounds today. Read something aloud just to hear its shape.
+Cancer|Aries|The moon is in Cancer. Turn the volume down and come home to the quiet. Rest is part of the score.
+Cancer|Taurus|Cook something slowly and let the kitchen become the instrument.
+Cancer|Gemini|Listen more than you speak. Memory has its own frequency, and it is low.
+Cancer|Cancer|Make a shelter, real or imagined. Ambient music is just a room you can live in.
+Cancer|Leo|The moon is in Cancer. Perform for an audience of one person you love. Small rooms make the best acoustics.
+Cancer|Virgo|Repair something rather than replace it. Mended things hold a history.
+Cancer|Libra|Look after the people in the room before the work on the table.
+Cancer|Scorpio|Old feelings return like a loop you forgot you recorded. Let it play through once without judgment.
+Cancer|Sagittarius|Travel inward. The map of your own house has places you have never stood.
+Cancer|Capricorn|The moon sits opposite you in Cancer. Trade one hour of productivity for one hour of tenderness.
+Cancer|Aquarius|Make something for one person, not for everyone. The specific is more universal than the general.
+Cancer|Pisces|Water the plants. Watch the light move across the floor. This is enough of a day.
+Leo|Aries|Make the bold gesture, then step back and let it echo. The echo is the part people remember.
+Leo|Taurus|Treat something ordinary as a performance. Set the table as if for an audience.
+Leo|Gemini|Tell the story, then tell it again differently. The second version will be closer to the truth.
+Leo|Cancer|The moon is in Leo. You will want to make something loud. Try it at half volume. The quiet version often has more room in it.
+Leo|Leo|Too much spotlight flattens the picture. Add one shadow.
+Leo|Virgo|Let one thing be generous rather than correct.
+Leo|Libra|Celebrate someone else's work today. Applause is also a form of authorship.
+Leo|Scorpio|Bring something private into the light, briefly. Exposure changes its colour.
+Leo|Sagittarius|Go out and be in the crowd. Some ideas only arrive in noisy rooms.
+Leo|Capricorn|Make something purely for pleasure. Pleasure is a serious research method.
+Leo|Aquarius|The moon sits opposite you in Leo. Step out of the system and into the stage light for a moment. It is good data.
+Leo|Pisces|Give your daydream a title. Named things become easier to return to.
+Virgo|Aries|Before charging ahead, tune the instrument. Five minutes of preparation saves an hour of correction.
+Virgo|Taurus|Sort one drawer. Order on a small scale makes space for disorder on a large one.
+Virgo|Gemini|Edit ruthlessly. Keep only the parts that would be missed.
+Virgo|Cancer|Make a small improvement to the place you live. A better light switch counts.
+Virgo|Leo|Polish the detail nobody will notice. You will notice, and that is enough.
+Virgo|Virgo|Not everything needs fixing. Leave one flaw on purpose and call it a signature.
+Virgo|Libra|Simplify the arrangement until it almost breaks, then stop.
+Virgo|Scorpio|Analyse the pattern, but don't mistake the analysis for the music.
+Virgo|Sagittarius|Check your provisions. Small preparations make big journeys possible.
+Virgo|Capricorn|Refine the process rather than the product. A good process makes good products by itself.
+Virgo|Aquarius|Reduce the system to its simplest working part, then let it run. What the machine does unattended is the real composition.
+Virgo|Pisces|The moon sits opposite you in Virgo. Give the fog a frame, and see what holds its shape.
+Libra|Aries|The moon sits opposite you in Libra. Today's oblique strategy: do the opposite of the obvious move, but gently.
+Libra|Taurus|Arrange things until they look effortless. That is usually the hardest work of all.
+Libra|Gemini|Collaborate. Two incomplete ideas often make one complete one.
+Libra|Cancer|Balance the room: move one object until the space feels right. Trust the feeling over the rule.
+Libra|Leo|Share the credit. A scene is more fertile than a genius.
+Libra|Virgo|Choose beauty over efficiency, just once.
+Libra|Libra|You can't weigh this decision any more precisely. Flip a coin, and notice which side you hoped for.
+Libra|Scorpio|Make peace with an awkward element. It may be the part that gives the whole its character.
+Libra|Sagittarius|Invite someone along. Journeys look different through two pairs of eyes.
+Libra|Capricorn|Soften one rule. Rules are scaffolding, not architecture.
+Libra|Aquarius|Find the hidden symmetry in a messy problem. It is usually there, slightly off-centre.
+Libra|Pisces|Make something pretty without apology. Prettiness is underrated by serious people.
+Scorpio|Aries|Go under the surface instead of across it. Depth is a direction too.
+Scorpio|Taurus|The moon sits opposite you in Scorpio. Let go of one possession and listen to the space it leaves.
+Scorpio|Gemini|Say fewer, truer things. Silence between notes is where tension lives.
+Scorpio|Cancer|Something buried wants a hearing. Record it, don't mix it yet.
+Scorpio|Leo|Use darkness as a colour. Shadows make the light legible.
+Scorpio|Virgo|Look at the thing you've been avoiding. It's probably a smaller file than you think.
+Scorpio|Libra|One honest sentence will change the temperature of the room. Say it softly.
+Scorpio|Scorpio|Go deep, but leave a trail. Discoveries are useless if you can't find your way back to them.
+Scorpio|Sagittarius|Hold still. Intensity without movement can be a kind of drone, rich and full.
+Scorpio|Capricorn|Ask why you want what you want. The answer is a better compass than the goal.
+Scorpio|Aquarius|Let a feeling be data. Not all intelligence is cool.
+Scorpio|Pisces|The deep end is welcoming today. Float there and listen.
+Sagittarius|Aries|Throw something far and don't watch where it lands.
+Sagittarius|Taurus|Take a different route home. Small detours are how new maps are made.
+Sagittarius|Gemini|The moon sits opposite you in Sagittarius. Turn your many questions into one large one.
+Sagittarius|Cancer|Imagine a journey in detail without taking it. Imagination is cheap travel with real souvenirs.
+Sagittarius|Leo|Be generous with your enthusiasm. It's a renewable resource.
+Sagittarius|Virgo|Loosen the grip on the plan. The best outcomes are often off the edge of the page.
+Sagittarius|Libra|Tell the blunt truth kindly. Kindness is in the tone, not the content.
+Sagittarius|Scorpio|Let some air into the deep room. Open a window, literally if possible.
+Sagittarius|Sagittarius|The horizon is calling twice. Answer one call and let the other become a song.
+Sagittarius|Capricorn|Look up from the work for the long view. Every system benefits from a wider frame.
+Sagittarius|Aquarius|Imagine the future in very specific terms. A vague future is no use to anyone.
+Sagittarius|Pisces|Wander. Not every walk needs to arrive.
+Capricorn|Aries|Turn the energy into a structure. A rhythm is just impatience that has learned to repeat.
+Capricorn|Taurus|Do the boring thing well. Boredom is often the threshold of something interesting.
+Capricorn|Gemini|Give your scattered ideas one container. A notebook, a folder, a box.
+Capricorn|Cancer|The moon sits opposite you in Capricorn. Build a small routine that protects something tender.
+Capricorn|Leo|Do the work behind the scenes. The architecture is what makes the performance possible.
+Capricorn|Virgo|Make a plan with exactly one wildcard step.
+Capricorn|Libra|Commit to a decision, and see how it feels to stop weighing it.
+Capricorn|Scorpio|Channel the intensity into a long, steady build. Slow crescendos are the most moving.
+Capricorn|Sagittarius|Settle for a while. Staying in one place reveals things that travel never does.
+Capricorn|Capricorn|Climb, but notice the view on the way. The process is the product.
+Capricorn|Aquarius|Turn one idea into a timetable. The future arrives through scheduling.
+Capricorn|Pisces|Give a dream a deadline, then forgive yourself if you miss it.
+Aquarius|Aries|Build something that keeps changing after you've left the room.
+Aquarius|Taurus|Imagine a garden rather than an architecture. Plant something you won't see bloom for a while.
+Aquarius|Gemini|Network your ideas. Draw lines between them and look at the shape.
+Aquarius|Cancer|Make a home for strangers today, even a small one. A seat, a cup, a kind word.
+Aquarius|Leo|The moon sits opposite you in Aquarius. The group sound matters more than the solo today.
+Aquarius|Virgo|Design a rule that generates results you couldn't predict. Then follow it.
+Aquarius|Libra|Find the fair system and let it decide for you.
+Aquarius|Scorpio|Step back from the feeling and watch it as weather. Weather changes.
+Aquarius|Sagittarius|Think a hundred years ahead, then do one small thing today in that direction.
+Aquarius|Capricorn|Question one long-held assumption. Keep it if it survives.
+Aquarius|Aquarius|Too much distance makes everything abstract. Touch something real.
+Aquarius|Pisces|Mix the dream with a system. Generative work is dreaming that keeps going.
+Pisces|Aries|Let the edges blur. Not every sound needs a sharp attack.
+Pisces|Taurus|Lie down and listen to the room. Every space has a hum.
+Pisces|Gemini|Stop explaining. Let ambiguity do some of the work.
+Pisces|Cancer|Let the music be the weather. You don't have to listen to it; you can just live in it.
+Pisces|Leo|Do something kind and anonymous. It's the purest kind of composition.
+Pisces|Virgo|The moon sits opposite you in Pisces. Allow one mistake to stay. It might be the best part.
+Pisces|Libra|Soften the focus. Soft focus reveals harmonies that sharp focus misses.
+Pisces|Scorpio|Dream it before you plan it. The plan should serve the dream, not the other way round.
+Pisces|Sagittarius|Drift and trust the current. You can steer later.
+Pisces|Capricorn|Let something tender grow in the cracks of your structure.
+Pisces|Aquarius|Bring feeling into the system. A machine with a pulse is a better machine.
+Pisces|Pisces|Everything is reverb today. Enjoy it, and keep one dry signal for orientation.

@@ -1,0 +1,145 @@
+# Virginia Woolf voice. Format: MOON|SUN|reading. Original text, not quotations.
+Aries|Aries|The moon is in Aries, and you will rise already running, as if the day were a door someone had flung open in the night. Go through it. The hall is cold, but the morning beyond is bright.
+Aries|Taurus|The moon in Aries rattles at your window like a boy with a stick. You will want your chair, your tea, your book. Have them; but leave the window open an inch.
+Aries|Gemini|The moon in Aries sets your thoughts racing like hares across a field. Let them run. By evening they will come back, one by one, panting, to sit at your feet.
+Aries|Cancer|The moon in Aries pulls you out of the house into the wind. You will feel bare, as one does on a pier. And then the sea will flash, and you will be glad you came.
+Aries|Leo|The moon in Aries lights a small fire in you before breakfast. Something wants doing now, this instant, before the post arrives. Do it, and let the post wait.
+Aries|Virgo|The moon in Aries scatters the papers on your desk. How tiresome. And yet, from the floor, one page looks up at you with a sentence you had quite forgotten.
+Aries|Libra|The moon sits opposite you in Aries, impatient and bright. You will have to choose today, quickly, without the comfort of everyone's approval. Choose; the room will survive it.
+Aries|Scorpio|The moon in Aries strikes a match in a dark room. For a moment you see everything, the furniture, the faces, the thing in the corner. Then darkness again; but you saw.
+Aries|Sagittarius|The moon in Aries and your restless sun make a gust of the whole day. Go out. Walk until the town thins into fields. Thinking is better done with mud on one's shoes.
+Aries|Capricorn|The moon in Aries pushes at your careful walls. Let one door bang. It is only noise; and noise, after a long silence, can be a kind of music.
+Aries|Aquarius|The moon in Aries hurries your large ideas into small actions. Very well; post the letter, buy the notebook, begin. The grand design can follow on foot.
+Aries|Pisces|The moon in Aries wakes you sharply, like cold water on the face. You were dreaming something lovely. It will come back tonight; meanwhile, the day wants you.
+Taurus|Aries|The moon in Taurus slows the clocks. You will chafe at it, as one chafes at a long lunch. But look: the light on the tablecloth, the pear, the knife. Is this not enough?
+Taurus|Taurus|The moon rests in Taurus, and the afternoon is long and golden as honey. Let it be. One need not always be improving oneself; one may simply sit in the sun like a cat.
+Taurus|Gemini|The moon in Taurus asks your quick mind to taste instead of talk. Bread, butter, the first strawberries. The body has its own philosophy, and it is very convincing.
+Taurus|Cancer|The moon in Taurus fills the house with warmth and the smell of something baking. Stay in. Arrange the flowers. There is a deep peace in small, solid, domestic things.
+Taurus|Leo|The moon in Taurus wants nothing grand from you. Put on your oldest jersey. Dig in the garden. The worm does not care who you are, and how restful that is.
+Taurus|Virgo|The moon in Taurus brings your hands to the earth. Plant something. Then go in and wash, and watch the soil swirl away down the basin like a small brown river.
+Taurus|Libra|The moon in Taurus lingers over beautiful things: a bowl, a shawl, a pear. Buy nothing new. Look instead at what you have, until it becomes new again.
+Taurus|Scorpio|The moon sits opposite you in Taurus, calm as a cow in a meadow while you storm. Let its calm be a wall to lean against. Storms are less frightening against a wall.
+Taurus|Sagittarius|The moon in Taurus holds you to one place, one chair, one view. Very well. Look at the view until it changes, as it will, with the clouds.
+Taurus|Capricorn|The moon in Taurus agrees with your steadiness. Build slowly today, brick by brick, page by page. There is no hurry; the house will stand long after the builder.
+Taurus|Aquarius|The moon in Taurus pulls your mind down from the clouds into the garden. Walk slowly. Notice the moss on the wall. The future is made of such patient things.
+Taurus|Pisces|The moon in Taurus gives your dreams a body. Something you have imagined may be touched today: a fabric, a fruit, a face. Touch it gently.
+Gemini|Aries|The moon in Gemini sets the house buzzing with voices. You will want to be in every room at once. Choose one. Sit down. The others will come to you.
+Gemini|Taurus|The moon in Gemini brings visitors and gossip and too much tea. Enjoy it. Later, alone, you will find a single remark has lodged in you like a seed.
+Gemini|Gemini|The moon in Gemini and your Gemini sun make a day of a thousand small doors. Open several. Close none. Life, after all, is not a corridor but a house.
+Gemini|Cancer|The moon in Gemini will make you talk when you meant to keep silent. Never mind. Words spoken aloud lose their terror, like moths let out of a cupboard.
+Gemini|Leo|The moon in Gemini quickens your wit. You will be amusing at dinner. Be amusing; and then, in the cab home, allow yourself to be sad for no reason at all.
+Gemini|Virgo|The moon in Gemini scatters your attention like seeds on a wind. Gather a handful. Plant them in a notebook. In spring, who knows what will come up.
+Gemini|Libra|The moon in Gemini sets two thoughts side by side like a pair of swallows over the lawn. Let them fly. Which is the truer one hardly matters; both are yours.
+Gemini|Scorpio|The moon in Gemini skims the surface of your deep pond. Let it. Not every hour need be profound; some are simply for watching the water bugs skate.
+Gemini|Sagittarius|The moon sits opposite you in Gemini, full of questions. Answer none of them. Instead, ask one back. The best conversations are a game of catch, not a lecture.
+Gemini|Capricorn|The moon in Gemini lures you away from your desk to the window. Something is happening in the street. Watch it. Work is long; the street is brief.
+Gemini|Aquarius|The moon in Gemini fills your head with ideas like gulls over a harbour, wheeling, crying. Catch one. Write it down before the tide goes out.
+Gemini|Pisces|The moon in Gemini tries to put your feelings into sentences. They slip away like fish. Let them. Some things are only ever said sideways, in a glance.
+Cancer|Aries|The moon in Cancer calls you home. You will go reluctantly, like a child called in from play; and then, by the fire, wonder why you ever wished to stay out.
+Cancer|Taurus|The moon in Cancer fills the rooms with memory. Your mother is in the curtains; your childhood is in the smell of the stairs. Sit with them; they ask nothing.
+Cancer|Gemini|The moon in Cancer softens your quick mind like rain on a summer roof. Write a letter by hand to someone you love. Let the pen go slowly.
+Cancer|Cancer|The moon is in Cancer, and the house holds you today as water holds a stone. Someone will say a small thing at breakfast, and it will open like a window onto the whole of your life.
+Cancer|Leo|The moon in Cancer asks you to be tender rather than splendid. Splendour can wait. Tonight, a hand on a shoulder will be worth more than a room full of applause.
+Cancer|Virgo|The moon in Cancer will have you fussing over everyone, plumping cushions, filling cups. Do it with love, not anxiety; the difference shows in the hands.
+Cancer|Libra|The moon in Cancer brings old griefs back to the table, quiet as guests who arrived early. Offer them tea. They have come a long way and only wish to be seen.
+Cancer|Scorpio|The moon in Cancer floods the deep places. You will weep at something small, a song, a gesture, a dog asleep. Let the tears come; they clean the glass.
+Cancer|Sagittarius|The moon in Cancer holds you close to home. Wander, then, inside it. Open a cupboard you never open. Read a letter you never reread.
+Cancer|Capricorn|The moon sits opposite you in Cancer and asks you to set down your work and feel. How inconvenient. How necessary. Do it before supper.
+Cancer|Aquarius|The moon in Cancer draws you from the great world into the small one. A kitchen. A cat. A friend's voice. These, too, are the world, and perhaps its centre.
+Cancer|Pisces|The moon in Cancer and your Pisces sun make the day a warm, slow tide. Lie in it. Let the hours wash over you like water over sand.
+Leo|Aries|The moon in Leo crowns your boldness with a little gold. Wear it lightly. A crown is a pleasant thing for an afternoon, and a weight by evening.
+Leo|Taurus|The moon in Leo wants a little theatre. Set the table with your best china. Light candles though it is still day. Ordinary life deserves its occasions.
+Leo|Gemini|The moon in Leo lends your voice a warmth. Tell the story you have been saving. Embroider it a little; truth is improved, not harmed, by a few silk threads.
+Leo|Cancer|The moon in Leo coaxes you out of your shell into the lamplight. You need not sparkle. Simply be there, in your good dress, and let yourself be looked at kindly.
+Leo|Leo|The moon blazes in Leo, and you with it. The room will turn toward you like sunflowers. Enjoy it; and then, at the height of it, look for the person standing alone.
+Leo|Virgo|The moon in Leo asks you to let something be splendid rather than correct. A hat. A sentence. A pudding. Let it be magnificent and a little wrong.
+Leo|Libra|The moon in Leo makes the party glitter. You will charm without trying. And later you will remember not the charm but one face, half in shadow, that did not smile.
+Leo|Scorpio|The moon in Leo throws open the shutters of your private rooms. The light is rude, but it shows the dust and the beauty equally. Let it in for an hour.
+Leo|Sagittarius|The moon in Leo sets your heart dancing. Go out; walk through the lit streets; look in at windows. Everyone is living a life, and every life is a novel.
+Leo|Capricorn|The moon in Leo asks the hard worker to be proud. Look at what you have made. It is good. Say so, aloud, to someone who will not laugh.
+Leo|Aquarius|The moon sits opposite you in Leo and insists on the personal. Love one person today, particularly, absurdly, as if humanity were merely a rumour.
+Leo|Pisces|The moon in Leo puts a golden frame around your reverie. Show it to someone. They may not understand it. Show it anyway; that is what it is for.
+Virgo|Aries|The moon in Virgo makes you notice every crooked thing. Straighten one. Then go outside, where nothing is straight, and be relieved.
+Virgo|Taurus|The moon in Virgo tidies the cupboards of the mind. Throw away one old worry, as one throws away a chipped cup. The shelf looks better already.
+Virgo|Gemini|The moon in Virgo asks you to finish what you started. One letter. One chapter. One drawer. The finished thing has a quiet dignity the unfinished never has.
+Virgo|Cancer|The moon in Virgo has you counting spoons and checking the larder. Do it; and then put one spoon in your pocket for no reason, as a small rebellion.
+Virgo|Leo|The moon in Virgo hands the queen a duster. Very well. There is a meditation in dusting; one sees the grain of the wood, the age of the things one loves.
+Virgo|Virgo|The moon joins you in Virgo, and every flaw in the world calls your name. Mend one. Forgive the rest. They were made, like you, by hurried and imperfect hands.
+Virgo|Libra|The moon in Virgo sharpens your eye for detail. Arrange the room until it is right; then move one chair an inch askew, so that it looks lived in.
+Virgo|Scorpio|The moon in Virgo turns your searching gaze on small habits. One of them is a thief. Catch it, gently. It has been stealing your mornings.
+Virgo|Sagittarius|The moon in Virgo asks the traveller to pack properly. Fold the shirts. Find the map. Adventures, too, depend on clean stockings.
+Virgo|Capricorn|The moon in Virgo agrees with your careful ways. Work steadily; but at four, stop and look out of the window. The clouds are doing something extraordinary.
+Virgo|Aquarius|The moon in Virgo pulls your large ideas down to the desk. Write one sentence of your great design. Then another. Cathedrals are made of sentences.
+Virgo|Pisces|The moon sits opposite you in Virgo and tries to tidy your dreams. Let it fold one or two. They will look neater, and still be strange.
+Libra|Aries|The moon sits opposite you in Libra, asking you to consider the other person. It will feel like walking backwards. Do it anyway; one sees the road differently.
+Libra|Taurus|The moon in Libra makes everything more beautiful. The light, the faces, the sound of rain. Let yourself be seduced; there is no harm in it today.
+Libra|Gemini|The moon in Libra seats you beside someone unexpected at dinner. Talk to them. By the pudding you will have found a whole country you never knew existed.
+Libra|Cancer|The moon in Libra tries to smooth the quarrels of the house. Let it. Peace is not silence; it is the music people make when they stop shouting.
+Libra|Leo|The moon in Libra asks you to share the stage. Do so graciously. Two voices in harmony are lovelier than one in a solo, however fine.
+Libra|Virgo|The moon in Libra softens your sharp edges. Choose beauty over efficiency once today. A slower path through the garden is still a path.
+Libra|Libra|The moon joins you in Libra, and every choice trembles in the balance. Choose anyway. The scales were always going to tremble; that is their nature, and yours.
+Libra|Scorpio|The moon in Libra wants you to be pleasant, and you wish to be true. Be both, if you can, as a knife may also be a lovely object on a table.
+Libra|Sagittarius|The moon in Libra brings a companion to your wandering. Walk together. Talk or do not talk. A shared silence on a long road is one of life's quiet gifts.
+Libra|Capricorn|The moon in Libra is your room of one's own today: a door that shuts, an hour with nobody in it. Out of that hour, the rest of the day assembles itself.
+Libra|Aquarius|The moon in Libra makes the air clear and fair. Say the difficult thing now, while the light is good. Tomorrow may be foggy.
+Libra|Pisces|The moon in Libra paints your dreams in soft, pleasing colours. Enjoy the painting. Tomorrow you may look at it more critically; today, simply admire.
+Scorpio|Aries|The moon in Scorpio draws you down into dark water. You will want to fight your way up. Do not. Float, and let your eyes adjust to the strange light below.
+Scorpio|Taurus|The moon sits opposite you in Scorpio, and something you hold will feel heavy. Give it away. The hand, once empty, remembers what it is for.
+Scorpio|Gemini|The moon in Scorpio, and beneath the ordinary talk something deep is moving, like the sea under a pier. You will feel it at four o'clock, quite suddenly, while holding a cup.
+Scorpio|Cancer|The moon in Scorpio opens old rooms in the house of memory. Go in. The dust is thick, the light is green. Someone you loved once sat in that chair.
+Scorpio|Leo|The moon in Scorpio asks what lies beneath your brilliance. Look, at night, in the mirror, without the lamp. A face looks back that you have not met for years.
+Scorpio|Virgo|The moon in Scorpio shows you the letter you never opened. Open it now. It is smaller than your dread, as such things always are.
+Scorpio|Libra|The moon in Scorpio will not permit small talk today. Say one true thing to someone. Watch the room change colour, like a lake when a cloud passes.
+Scorpio|Scorpio|The moon descends into Scorpio, and so do you, into the dark and lovely depths. Stay there a while. But mark the stair; you will want to come up for tea.
+Scorpio|Sagittarius|The moon in Scorpio closes a door on your wandering. Sit before it quietly. Doors, like people, open when they are ready, and not before.
+Scorpio|Capricorn|The moon in Scorpio asks why you labour so. The answer will surprise you; it is not ambition but love, wearing ambition's coat.
+Scorpio|Aquarius|The moon in Scorpio drags your clear mind into warm, murky water. You will feel something no theory explains. Let it stay unexplained; it is better so.
+Scorpio|Pisces|The moon in Scorpio and your Pisces sun open the deep sea of the self. Strange shapes drift there, some of them luminous. Do not be afraid of the ones that glow.
+Sagittarius|Aries|The moon in Sagittarius throws every window open. You will want to leave for Italy, at once, with a single bag. Perhaps you will. Perhaps only to the end of the road.
+Sagittarius|Taurus|The moon in Sagittarius beckons toward the horizon. You prefer the fire. Take a short walk in an unfamiliar direction; the fire will still be there.
+Sagittarius|Gemini|The moon sits opposite you in Sagittarius and asks for one large truth instead of many small ones. Find it. It is probably hiding inside a joke you told yesterday.
+Sagittarius|Cancer|The moon in Sagittarius tugs your homebound heart toward elsewhere. Plan a journey, even if you never take it. The planning is a small journey of its own.
+Sagittarius|Leo|The moon in Sagittarius makes you generous and loud. Laugh too much at dinner. Spill the wine. Joy is a little untidy, and the better for it.
+Sagittarius|Virgo|The moon in Sagittarius blows your neat papers across the lawn. Chase a few. Let one go. It may land, somewhere, where it was needed.
+Sagittarius|Libra|The moon in Sagittarius urges frankness. You prefer tact. Be frank first, and tactful after. The order is everything.
+Sagittarius|Scorpio|The moon in Sagittarius takes your secrets out walking in the sun. They blink and stumble like moles. Let them. Even secrets need an airing.
+Sagittarius|Sagittarius|The moon joins you in Sagittarius, and the horizon calls twice. Go. The sea at the end of the lane is the same sea that reaches to the far side of the world.
+Sagittarius|Capricorn|The moon in Sagittarius asks the climber to look up. There is a view. You have been ignoring it for years. Look now, before the mist comes down.
+Sagittarius|Aquarius|The moon in Sagittarius fills you with plans for all mankind. Write them down; then do one kind thing for one person. Mankind begins at the door.
+Sagittarius|Pisces|The moon in Sagittarius gives your daydream a pair of walking boots. Take it out. Dreams kept indoors too long grow pale, like plants beneath a stair.
+Capricorn|Aries|The moon in Capricorn hands you a long, steep road. You will want to run. Walk instead. The view improves with every step, and you will want breath to admire it.
+Capricorn|Taurus|The moon in Capricorn asks for patience and plain work. Do the plain work well. There is a quiet grace in a thing done thoroughly, like a well-swept step.
+Capricorn|Gemini|The moon in Capricorn gathers your scattered thoughts into a single drawer. Close it. Open it again tomorrow, and be surprised by how much you have.
+Capricorn|Cancer|The moon sits opposite you in Capricorn and asks for discipline before comfort. Do one difficult thing in the morning; the afternoon will feel like a garden.
+Capricorn|Leo|The moon in Capricorn reminds you that every performance needs rehearsal. Rehearse. The audience sees only the evening, never the hundred mornings before.
+Capricorn|Virgo|The moon in Capricorn and your Virgo sun both love a plan. Make one; then change one small part at the last minute, as a painter adds a final stroke.
+Capricorn|Libra|The moon in Capricorn asks you to decide and to stay decided. You have waded long enough in the shallows of maybe. Step onto the shore.
+Capricorn|Scorpio|The moon in Capricorn gives your depths a channel, as banks give a river its purpose. Work steadily. The current will carry you farther than you think.
+Capricorn|Sagittarius|The moon in Capricorn ties the wanderer to a post. Use the stillness. Mend your boots, read the old letters, look at the same tree all day.
+Capricorn|Capricorn|The moon joins you in Capricorn, and the work feels endless. It is. But so is the sea, and we do not hold that against it.
+Capricorn|Aquarius|The moon in Capricorn asks your bright ideas to keep office hours. Give one of them a timetable. A dream with a date in the diary becomes a fact.
+Capricorn|Pisces|The moon in Capricorn lends your mist a spine. Something you only imagined may now be done. Begin it today, quietly, before you can change your mind.
+Aquarius|Aries|The moon in Aquarius cools your fire into an idea. Let it glow rather than blaze. Some things should be lit with a taper, not a torch.
+Aquarius|Taurus|The moon in Aquarius knocks with a strange proposal. You will distrust it. Hear it out over tea. The strange is not always wrong; it is merely early.
+Aquarius|Gemini|The moon in Aquarius sets your mind humming like telegraph wires. Most of the messages are nonsense. One is not. Stay up late enough to hear it.
+Aquarius|Cancer|The moon in Aquarius sends you among strangers. You will feel like a snail without its shell. But strangers are only friends one has not yet bored.
+Aquarius|Leo|The moon sits opposite you in Aquarius, cool and remote. You will feel apart from everyone, as if watching a party through glass. It passes; and afterwards, all you saw seems very clear and very dear.
+Aquarius|Virgo|The moon in Aquarius suggests an absurd improvement to your ways. Consider it seriously. Absurd ideas are only ideas that have not yet put on their hats.
+Aquarius|Libra|The moon in Aquarius makes you fair and a little distant, like a judge before lunch. Eat something. Fairness without warmth becomes merely cold.
+Aquarius|Scorpio|The moon in Aquarius lifts you above your own feelings like a gull over the waves. Watch them from up there. They are beautiful, and they are not all of you.
+Aquarius|Sagittarius|The moon in Aquarius sends your thoughts a hundred years ahead. Write a letter to someone not yet born. Tell them about today's weather.
+Aquarius|Capricorn|The moon in Aquarius asks the builder to imagine. Sketch something impossible. Then build its first step, the bottom one, the easiest.
+Aquarius|Aquarius|The moon joins you in Aquarius, and you will float above the world like a kite. Lovely. But someone is holding the string; send them a thought.
+Aquarius|Pisces|The moon in Aquarius and your dreaming sun drift together. Write down the strangest thought you have today. It may be the truest.
+Pisces|Aries|The moon in Pisces blurs your edges like a watercolour left in the rain. You will not know where you end today. Let it be; edges are overrated.
+Pisces|Taurus|The moon in Pisces makes solid things soft. Lie on the grass. Watch the clouds dissolve into other clouds. You, too, are allowed to change shape.
+Pisces|Gemini|The moon in Pisces muffles your clever words. Speak less. Today the important things are said with a look across the table, or not at all.
+Pisces|Cancer|The moon in Pisces fills the house with something like the sea. Cry a little at the wireless. Then make tea. This is, perhaps, the whole of life.
+Pisces|Leo|The moon in Pisces dims the lamps to candlelight. Do something generous that no one will ever know. The audience for it is small and very important.
+Pisces|Virgo|The moon sits opposite you in Pisces and spills ink across your ledger. Look at the blot. It resembles a coastline. Perhaps you should go there.
+Pisces|Libra|The moon in Pisces makes you kind to the point of foolishness. Be foolish. The world has quite enough sensible people, and look what they have done.
+Pisces|Scorpio|The moon in Pisces opens a trapdoor into dreams. Go down. You will meet someone you lost long ago. They say nothing; they only smile; it is enough.
+Pisces|Sagittarius|The moon in Pisces turns your road into a river. Float. The destination will change, as destinations do, and you will find you do not mind.
+Pisces|Capricorn|The moon in Pisces seeps into the cracks of your careful wall. Do not mend them yet. Something tender is growing there, like moss on an old stone.
+Pisces|Aquarius|The moon in Pisces carries your ideas out to sea. They will come back changed, salted, softened, with weed in their hair. Better ideas, perhaps.
+Pisces|Pisces|The moon joins you in Pisces, and waking and dreaming become one long afternoon. Drift. Somewhere in the drift a sentence waits that you have been looking for all your life.
