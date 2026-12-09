@@ -7,6 +7,8 @@
 #if BOARD_NATIVE
 NCanvas NC;
 HitArea hits[40]; int nHits = 0;
+static int16_t nameBox[12][4]; static int nNames = 0;              // map labels placed this frame: boat names avoid them (2026-12-08)
+static void nameReserve(float cx, float baseY, int w) { if (nNames < 12) { nameBox[nNames][0] = cx; nameBox[nNames][1] = baseY; nameBox[nNames][2] = w; nNames++; } }
 
 static void hit(int x, int y, int w, int h, int act) { if (nHits < 40) hits[nHits++] = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, (uint8_t)act}; }
 int hitAt(int x, int y) {
@@ -202,7 +204,8 @@ static void drawFerryN() {
   for (int k = 0; k < 2; k++) {                                // terminals and names
     int i = k ? ROUTE_N - 1 : 0; float x = mapX(routeX(i)), y = mapY(routeY(i));
     NC.disc(x, y, 6, C_TEXT); NC.disc(x, y, 2.2f, C_WATER);
-    if (k) label(x + 54, y - 4, "BAINBRIDGE"); else labelC(x - 18, y + 26, "SEATTLE", C_DIM, 'r');
+    if (k) { label(x + 54, y - 4, "BAINBRIDGE"); nameReserve(x + 54 + NC.width(NF_L12, "BAINBRIDGE", 1) / 2, y - 4, NC.width(NF_L12, "BAINBRIDGE", 1)); }
+    else { labelC(x - 18, y + 26, "SEATTLE", C_DIM, 'r'); nameReserve(x - 18 - NC.width(NF_L12, "SEATTLE", 1) / 2, y + 26, NC.width(NF_L12, "SEATTLE", 1)); }
   }
   for (int b = 0; b < nb; b++) {
     const Boat& B = boats[bi[b]]; bool late = !B.estimated && B.late >= LATE_MIN;
@@ -1279,11 +1282,12 @@ static void drawRouteN(int r) {
   NC.clip(0, HDR_H, 800, 290);
   for (int o = 0; o < WSF_NROUTES; o++) if (o != r && WSF_ROUTES[o].view >= 0) routeLines(m, o, false, C_EDGE);   // neighbours, faint
   routeLines(m, r, false, C_ROUTE);
-  for (int k = 0; k < R.nTerm; k++) {
-    const WsfTerm* t = termById(R.term[k]); if (!t) continue;
+  for (int k = 0; k < R.nTerm; k++) {                           // terminal dots now; names reserved so boat names avoid them,
+    const WsfTerm* t = termById(R.term[k]); if (!t) continue;   // and drawn after the boats on a dark backing (photo/sim 2026-12-08)
     float x = m.x(t->lon), y = m.y(t->lat);
     NC.disc(x, y, 6, C_TEXT); NC.disc(x, y, 2.2f, C_WATER);
-    bool left = x > 620; labelC(left ? (int)x - 14 : (int)x + 14, (int)y + 22, t->name, C_DIM, left ? 'r' : 'l');
+    bool left = x > 620; int w = NC.width(NF_L12, t->name, 1);
+    nameReserve(left ? x - 14 - w / 2 : x + 14 + w / 2, y + 22, w);
   }
   for (int i = 0; i < nAllB; i++) {
     const VBoat& B = allB[i]; if (B.route != R.code) continue;
@@ -1298,6 +1302,13 @@ static void drawRouteN(int r) {
       NC.rrect(x - w / 2, ty, w, 24, 6, C_LATE); NC.text(x, ty + 17, top, NF_S14, C_DARKTX, 'm', 1);
       if (B.eta.length()) NC.text(x, below ? sy + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
     }
+  }
+  for (int k = 0; k < R.nTerm; k++) {
+    const WsfTerm* t = termById(R.term[k]); if (!t) continue;
+    float x = m.x(t->lon), y = m.y(t->lat); bool left = x > 620; int w = NC.width(NF_L12, t->name, 1);
+    int lx = left ? (int)x - 14 - w : (int)x + 14;
+    NC.rrect(lx - 5, (int)y + 9, w + 10, 18, 5, NB_RGB(0x08, 0x11, 0x1B));
+    labelC(left ? (int)x - 14 : (int)x + 14, (int)y + 22, t->name, C_DIM, left ? 'r' : 'l');
   }
   {                                                              // compass in whichever corner is clearest of terminals
     const float cx[3] = {700, 700, 80}, cy[3] = {HDR_H + 64, HDR_H + 170, HDR_H + 120}; int bi = 0; float bd = -1;
@@ -1327,7 +1338,7 @@ bool nativeHas(int pg) {
 }
 // ---------- boat cards (Mat, 2026-12-08): tap a boat's name on the ferry map ----------
 #include "vessels.h"
-static int nTapB = 0; static int16_t nameBox[8][4]; static int nNames = 0;   // boat names drawn this frame (no overlaps)
+static int nTapB = 0;
 static bool sameName(const String& a, const char* b) { return strcasecmp(a.c_str(), b) == 0; }
 static int vesselIdx(const String& name) { for (int i = 0; i < NVESSELS; i++) if (sameName(name, VESSELS[i].name)) return i; return -1; }
 static float boatName(float x, float y, const String& name, uint16_t c) {   // name under a boat; tapping it opens the card. Returns how far it moved
@@ -1339,7 +1350,7 @@ static float boatName(float x, float y, const String& name, uint16_t c) {   // n
     for (int k = 0; k < nNames; k++) if (fabsf(x - nameBox[k][0]) < (w + nameBox[k][2]) / 2 + 8 && fabsf(y - nameBox[k][1]) < 20) clash = true;
     if (!clash) break; y += 20;
   }
-  if (nNames < 8) { nameBox[nNames][0] = x; nameBox[nNames][1] = y; nameBox[nNames][2] = w; nNames++; }
+  nameReserve(x, y, w);
   NC.text(x, y, up, NF_S14, c, 'm', 1); NC.fill(x - w / 2, y + 4, w, 1, NCanvas::mix(c, C_WATER, 110));   // faint underline: tappable
   if (nTapB < 8) { tapVessel[nTapB] = vesselIdx(name); hit(x - max(40, w / 2 + 10), y - (y == y0 ? 40 : 16), max(80, w + 20), y == y0 ? 60 : 22, HA_BOAT0 + nTapB); nTapB++; }
   return y - y0;
