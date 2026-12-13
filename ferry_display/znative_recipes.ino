@@ -5,10 +5,12 @@
 // at a time, no night dim). Data: recipes_data.h (the family book when recipes_book.h is present).
 #if BOARD_NATIVE && BOARD_RECIPES
 #include "recipes_data.h"
+int recCardSide = 0, recZoomFrom = 4;
+bool recThumb = false;                                         // card photo as a tilted thumbnail in the header (option, 2026-12-13)                                           // zoomed card: 0 front, 1 back
 int recView = 0, recCat = 0, recSel = 0, recScale = 1, recStep = 0, recPage = 0, recIngPg = 0; uint32_t recDone = 0;
 enum { RA_CAT0 = 0, RA_TILE0 = 8, RA_BACK = 24, RA_SCALE0 = 25, RA_COOK = 28, RA_NEXT = 29, RA_PREV = 30, RA_TABREC = 31, RA_TABCARD = 32,
-       RA_ING0 = 33, RA_INGMORE = 49, RA_PGUP = 50, RA_PGDN = 51 };
-String recipesSig() { return String(recView) + recCat + recSel + recScale + recStep + recPage + recIngPg + String(recDone) + clockSig(30); }
+       RA_ING0 = 33, RA_INGMORE = 49, RA_PGUP = 50, RA_PGDN = 51, RA_ZOOMF = 52, RA_ZOOMB = 53, RA_ZCLOSE = 54 };
+String recipesSig() { return String(recView) + recCardSide + recCat + recSel + recScale + recStep + recPage + recIngPg + String(recDone) + clockSig(30); }
 void drawRecipesA() {}                                         // no 400x300 version: native only
 
 // --- amounts: "1½ cups", "2–3 tbsp", "1/3 cup", "4 eggs" -> number(s) + rest; scaled for 1/2x and 2x ---
@@ -79,11 +81,16 @@ static void recHeaderRow(int sel, bool tabs) {               // takes an index: 
   NC.rrect(16, 52, 52, 52, 26, C_CHIP);                         // back to the book
   NC.line(46, 66, 36, 78, 2.6f, C_TEXT); NC.line(36, 78, 46, 90, 2.6f, C_TEXT);
   hit(8, 46, 70, 66, HA_REC0 + RA_BACK);
-  const int TW = tabs ? 300 : 0, AW = SW - 100 - TW - 24;
+  const int TW = tabs ? (recThumb && recView == 1 ? 350 : 300) : 0, AW = SW - 100 - TW - 24;
   NC.text(84, 80, fitN(R.title, NF_Q32, AW), NF_Q32, C_TEXT);
   String sub = String("from the kitchen of ") + R.from + (R.page ? String("  \xC2\xB7  page ") + R.page : String(""));
   NC.text(84, 102, fitN(sub, NF_R16, AW), NF_R16, C_DIM);
-  if (tabs) {                                                    // RECIPE | CARD & NOTES
+  if (tabs && recThumb && recView == 1) {                        // Mat's left/right recipe layout plus the card: thumbnail top right
+    const int TX = SW - 214, NX = TX - 126;                       // tilted card photo goes in TX..SW-16, y 8..124 (slot only for now)
+    hit(TX, 4, SW - TX - 8, 122, HA_REC0 + RA_ZOOMF);
+    NC.rrect(NX, 54, 110, 48, 24, C_CHIP); NC.text(NX + 55, 83, "NOTES", NF_S14, C_SOFT, 'm', 1);
+    hit(NX, 48, 110, 60, HA_REC0 + RA_TABCARD);
+  } else if (tabs) {                                             // RECIPE | CARD & NOTES
     const int TX = SW - 316; NC.rrect(TX, 54, TW, 48, 24, C_CHIP);
     bool card = recView == 3;
     NC.rrect(TX + (card ? 130 : 4), 58, card ? 166 : 122, 40, 20, C_ACCENT);
@@ -191,6 +198,8 @@ static void drawRecSide() {
   const Recipe& R = REC_LIST[recSel];
   recHeaderRow(recSel, true);
   NC.rrect(SIDE_PX, SIDE_PY, SIDE_PW, TAB_Y - SIDE_PY - 12, 10, C_BAR);       // photo slot
+  // tap a card to open it big (Mat, 2026-12-13): front fills the top of the slot, the back peeks out below it
+  hit(SIDE_PX, SIDE_PY, SIDE_PW, 260, HA_REC0 + RA_ZOOMF); hit(SIDE_PX, SIDE_PY + 260, SIDE_PW, TAB_Y - SIDE_PY - 272, HA_REC0 + RA_ZOOMB);
   const int X = SIDE_PX + SIDE_PW + 28, W = SW - X - 24, CW = (W - 24) / 2;
   int y = 132;
   if (strlen(R.meta)) { labelC(X, y + 14, fitN(R.meta, NF_L12, W - 214), C_SUN, 'l'); }
@@ -219,6 +228,26 @@ static void drawRecSide() {
   NC.rrect(X, TAB_Y - 64, W, 54, 27, C_SUN);
   NC.text(X + W / 2, TAB_Y - 30, "START COOKING", NF_S17, C_DARKTX, 'm', 2);
   hit(X, TAB_Y - 68, W, 62, HA_REC0 + RA_COOK);
+}
+
+// Zoomed card (Mat, 2026-12-13, by voice): tap a card on the side layout and it opens straight and large,
+// with FRONT | BACK to turn it over. Photo slot only until the firmware can decode the card photos.
+static void drawRecZoom() {
+  const Recipe& R = REC_LIST[recSel];
+  NC.fill(0, 0, SW, TAB_Y, NB_RGB(4, 9, 15));
+  NC.rrect(16, 14, 52, 52, 26, C_CHIP);                          // close: back to the recipe
+  NC.line(32, 30, 52, 50, 2.6f, C_TEXT); NC.line(52, 30, 32, 50, 2.6f, C_TEXT);
+  hit(8, 6, 70, 68, HA_REC0 + RA_ZCLOSE);
+  NC.text(84, 40, fitN(R.title, NF_Q27, SW - 420), NF_Q27, C_TEXT);
+  NC.text(84, 60, recCardSide ? "The back of the card" : "The front of the card", NF_R13, C_DIM);
+  const int TX = SW - 236, TW = 220; NC.rrect(TX, 16, TW, 48, 24, C_CHIP);    // FRONT | BACK
+  NC.rrect(TX + (recCardSide ? 112 : 4), 20, 104, 40, 20, C_ACCENT);
+  NC.text(TX + 56, 45, "FRONT", NF_S14, recCardSide ? C_SOFT : C_BAR, 'm', 1);
+  NC.text(TX + 164, 45, "BACK", NF_S14, recCardSide ? C_BAR : C_SOFT, 'm', 1);
+  hit(TX, 10, 110, 60, HA_REC0 + RA_ZOOMF); hit(TX + 110, 10, 110, 60, HA_REC0 + RA_ZOOMB);
+  NC.rrect(24, 80, SW - 48, TAB_Y - 120, 8, C_BAR);              // photo slot, the card fitted inside
+  hit(24, 80, SW - 48, TAB_Y - 120, HA_REC0 + (recCardSide ? RA_ZOOMF : RA_ZOOMB));   // tap the card to turn it over
+  NC.text(SW / 2, TAB_Y - 14, "Tap the card to turn it over  \xC2\xB7  pinch to zoom in  \xC2\xB7  \xC3\x97 to close", NF_R13, C_DIM, 'm');
 }
 
 static void drawRecCard() {
@@ -275,7 +304,7 @@ static void drawRecCook() {
 }
 
 void drawRecipesN() {
-  if (recView == 1) drawRecRecipe(); else if (recView == 2) drawRecCook(); else if (recView == 3) drawRecCard(); else if (recView == 4) drawRecSide(); else drawRecLibrary();
+  if (recView == 1) drawRecRecipe(); else if (recView == 2) drawRecCook(); else if (recView == 3) drawRecCard(); else if (recView == 4) drawRecSide(); else if (recView == 5) drawRecZoom(); else drawRecLibrary();
 }
 // a tap on the recipes page (act = HA_REC0 + RA_...)
 void recipeAction(int act) {
@@ -299,6 +328,9 @@ void recipeAction(int act) {
       const Recipe& R = REC_LIST[recSel]; int per = (TAB_Y - 6 - 175 - 36) / 38;
       recIngPg = recIngPg + per < R.ni ? recIngPg + per : 0; break;
     }
+    case RA_ZOOMF: if (recView != 5) recZoomFrom = recView; recCardSide = 0; recView = 5; break;
+    case RA_ZOOMB: if (recView != 5) recZoomFrom = recView; recCardSide = 1; recView = 5; break;
+    case RA_ZCLOSE: recView = recZoomFrom; break;
     case RA_PGUP: if (recPage > 0) recPage--; break;
     case RA_PGDN: recPage++; break;
   }
