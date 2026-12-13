@@ -183,6 +183,44 @@ static void drawRecRecipe() {
   hit(MX, TAB_Y - 68, MW, 62, HA_REC0 + RA_COOK);
 }
 
+// Option (Mat, 2026-12-13, by voice): the original card photo on the left, the recipe on the right.
+// The firmware can't show photos yet (JPEG from the TF card); this draws the layout with an empty photo slot.
+static const int SIDE_PX = 24, SIDE_PY = 128, SIDE_PW = 400;
+static void drawRecSide() {
+  const float F[3] = {0.5f, 1, 2};
+  const Recipe& R = REC_LIST[recSel];
+  recHeaderRow(recSel, true);
+  NC.rrect(SIDE_PX, SIDE_PY, SIDE_PW, TAB_Y - SIDE_PY - 12, 10, C_BAR);       // photo slot
+  const int X = SIDE_PX + SIDE_PW + 28, W = SW - X - 24, CW = (W - 24) / 2;
+  int y = 132;
+  if (strlen(R.meta)) { labelC(X, y + 14, fitN(R.meta, NF_L12, W - 214), C_SUN, 'l'); }
+  const char* SL[3] = {"\xC2\xBD\xC3\x97", "1\xC3\x97", "2\xC3\x97"};
+  for (int k = 0; k < 3; k++) pill(SW - 24 - (3 - k) * 58 + 4, y - 4, 52, 36, SL[k], k == recScale, RA_SCALE0 + k);
+  y += 44;
+  int n = 0; for (int i = 0; i < R.ni; i++) if (R.ing[i][0] != '#') n++;
+  int rows = (n + 1) / 2, k = 0;
+  for (int i = 0; i < R.ni; i++) {
+    if (R.ing[i][0] == '#') continue;
+    int col = k / rows, row = k % rows, cx = X + col * (CW + 24), cy = y + row * 30;
+    String amt, item; bool has = splitAmt(R.ing[i], F[recScale], amt, item);
+    int aw = has ? NC.text(cx, cy + 20, amt, NF_S14, recScale != 1 ? C_SUN : C_TEXT) + 8 : 0;
+    NC.text(cx + aw, cy + 20, fitN(item, NF_R16, CW - aw), NF_R16, C_TEXT);
+    NC.hline(cx, cx + CW, cy + 29, C_CHIP);
+    k++;
+  }
+  y += rows * 30 + 22;
+  const int MB = TAB_Y - 80;
+  for (int st = 0; st < R.ns && y < MB; st++) {
+    String L[5]; int nl = max(1, wrapN(R.steps[st], NF_M18, W - 30, L, 5));
+    NC.text(X, y + 4, String(st + 1), NF_S17, C_ACCENT);
+    for (int j = 0; j < nl; j++) NC.text(X + 26, y + 4 + j * 23, L[j], NF_M18, C_TEXT);
+    y += nl * 23 + 10;
+  }
+  NC.rrect(X, TAB_Y - 64, W, 54, 27, C_SUN);
+  NC.text(X + W / 2, TAB_Y - 30, "START COOKING", NF_S17, C_DARKTX, 'm', 2);
+  hit(X, TAB_Y - 68, W, 62, HA_REC0 + RA_COOK);
+}
+
 static void drawRecCard() {
   const Recipe& R = REC_LIST[recSel];
   recHeaderRow(recSel, true);
@@ -237,7 +275,7 @@ static void drawRecCook() {
 }
 
 void drawRecipesN() {
-  if (recView == 1) drawRecRecipe(); else if (recView == 2) drawRecCook(); else if (recView == 3) drawRecCard(); else drawRecLibrary();
+  if (recView == 1) drawRecRecipe(); else if (recView == 2) drawRecCook(); else if (recView == 3) drawRecCard(); else if (recView == 4) drawRecSide(); else drawRecLibrary();
 }
 // a tap on the recipes page (act = HA_REC0 + RA_...)
 void recipeAction(int act) {
