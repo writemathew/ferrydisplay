@@ -1,3 +1,4 @@
+#include <string>
 #ifndef OUT_PREFIX
 #define OUT_PREFIX "out/"
 #endif
@@ -131,13 +132,19 @@ int main(){
     doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm"); inSetup=false; cfgIcal=""; }
 #endif
 #if BOARD_RECIPES
-  { page=11; recView=0; recCat=0; nativeDraw(11); display.savePPM(OUT_PREFIX "r_library.ppm");
-    recCat=7; nativeDraw(11); display.savePPM(OUT_PREFIX "r_preserves.ppm"); recCat=0;
-    recView=1; recSel=0; recScale=1; recDone=1; nativeDraw(11); display.savePPM(OUT_PREFIX "r_recipe.ppm");
-    recScale=2; recDone=0; nativeDraw(11); display.savePPM(OUT_PREFIX "r_recipe2x.ppm"); recScale=1;
-    recView=3; nativeDraw(11); display.savePPM(OUT_PREFIX "r_card.ppm");
-    recView=2; recStep=2; nativeDraw(11); display.savePPM(OUT_PREFIX "r_cook.ppm");
-    recStep=4; nativeDraw(11); display.savePPM(OUT_PREFIX "r_cook5.ppm"); recView=0; page=0; }
+  { auto R=[&](const char* n){ nativeDraw(11); display.savePPM((std::string(OUT_PREFIX)+n).c_str()); };
+    auto find=[&](const char* t){ for(int i=0;i<REC_N;i++) if(!strcmp(REC_LIST[i].title,t)) return i; return 0; };
+    page=11; recView=0; recCat=0; recPage=0; R("r_library.ppm"); recPage=1; R("r_library2.ppm"); recPage=0;
+    recCat=3; R("r_gen3.ppm"); recCat=0;
+    recView=1; recScale=1; recSel=find("Hot Crab Dip"); recDone=1; R("r_crab.ppm"); recDone=0;
+    recSel=find("Suzanne's Tuna Casserole"); recScale=2; R("r_tuna2x.ppm"); recScale=1;
+    recSel=find("Applesauce Fruit Cake"); R("r_fruitcake.ppm"); recIngPg=12; R("r_fruitcake_more.ppm"); recIngPg=0;
+    recSel=find("Spit Roasted Pig"); R("r_pig.ppm");
+    recView=3; recSel=find("Grandma's Turkey Stuffing"); R("r_stuffing_notes.ppm");
+    recSel=find("Pickled Peppers"); R("r_peppers_notes.ppm"); recSel=find("Hot Crab Dip"); R("r_crab_notes.ppm");
+    recView=2; recSel=find("Chicken Lasagna"); recStep=5; R("r_cook_lasagna.ppm");
+    recSel=find("Hot Crab Dip"); recStep=3; R("r_cook_crab.ppm"); recStep=0; R("r_cook_crab1.ppm");
+    recView=0; page=0; }
 #endif
 #ifdef SIM_NATIVE_ONLY
   return 0;                                         // native screens only (the tests below wait on WiFi joins)

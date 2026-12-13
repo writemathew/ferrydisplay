@@ -335,7 +335,7 @@ static void drawForecast3N() {
   }
   // the nod to 10 days: days 4-10, a range bar each on a shared scale
   NC.hline(24, SW - 32, 304 + O, C_RULE);
-  label(24, 326 + O, "DAYS 4\xE2\x80\x9310");
+  label(24, 326 + O, "DAYS 4\xE2\x80\x93" "10");
   float mn = 1e9, mx = -1e9; for (int i = 3; i < w.nD; i++) { mn = min(mn, w.dLo[i]); mx = max(mx, w.dHi[i]); }
   int nd = w.nD - 3, colW = (SW - 56 - 120) / max(1, nd);
   for (int i = 3; i < w.nD; i++) {
