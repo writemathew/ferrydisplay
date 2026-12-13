@@ -8,7 +8,9 @@ Pages and features are shared. Everything that differs between displays lives in
 |---|---|---|---|---|
 | `crowpanel42` | Elecrow CrowPanel ESP32 4.2" e-paper (reference) | 400x300 e-paper, GxEPD2 SE0420NQ04 | MENU, rocker up/down/press, EXIT | - |
 | `p4_5` | Elecrow CrowPanel Advance 5.0 ESP32-P4 (DHE04005D) | 800x480 colour IPS: native colour pages (Ferry, Sailings, Weather, Rain, Calendar, Tides, Today, Quote, page manager, setup) with tabs; the three older pages enlarged 1.4x | touch: PREV, NEXT, MENU, OK strips | WiFi via on-board ESP32-C6 |
-| `rlcd42` | Waveshare ESP32-S3-RLCD-4.2 | 400x300 reflective LCD, ST7305 via U8g2 | KEY, BOOT | indoor temp/humidity (SHTC3), battery level |
+| `rlcd42` (dropped 2026-12-13) | Waveshare ESP32-S3-RLCD-4.2 | 400x300 reflective LCD, ST7305 via U8g2 | KEY, BOOT | indoor temp/humidity (SHTC3), battery level |
+
+Dropped 2026-12-13 (Mat): the RLCD unit never powered up. Removed from the GitHub build; board file and code stay as a rollback.
 
 ## What a board file holds
 - `BOARD_ID`, `BOARD_NAME`

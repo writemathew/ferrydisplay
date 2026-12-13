@@ -3,7 +3,7 @@
 //
 // Pick the board here when building in the Arduino IDE (one line). The GitHub build sets it with -D.
 //   BOARD_CROWPANEL42  Elecrow CrowPanel ESP32 4.2" e-paper (reference build)
-//   BOARD_RLCD42       Waveshare ESP32-S3-RLCD-4.2 reflective LCD
+//   BOARD_RLCD42       Waveshare ESP32-S3-RLCD-4.2 reflective LCD (dropped 2026-12-13, not built or tested; kept as rollback)
 //   BOARD_CROWPANEL_P4_5  Elecrow CrowPanel Advance 5.0 ESP32-P4 (800x480 colour touch)
 #pragma once
 #if !defined(BOARD_CROWPANEL42) && !defined(BOARD_RLCD42) && !defined(BOARD_CROWPANEL_P4_5)
