@@ -20,7 +20,7 @@ Mat's choices: every page plus Recipes; recipe look A (navy); start the port in 
 - **Family cookbook on the Recipes page (later the same day, Mat).** The page shows the Maxwell Family Cookbook v10 draft: 25 recipes by the book's three sections, ingredients as printed (sub-headings kept, amounts rescaled for 1/2x and 2x), directions, cook's notes and photo captions, timer button on steps that name a time. `tools/genrecipes.py tools/private/recipes/<book>.json` writes `ferry_display/recipes_book.h`. Both stay out of git (family content, like the private quotes); without them the page falls back to a one-recipe sample, so public builds compile. Flags: preserving recipes keepsake only (not checked against a tested source), Dilly Beans incomplete, Bran Muffins check food safety (six-week batter). Card photos are not shown yet (need JPEG decoding from the TF card). Replaces the 21-title sample from RECIPE-CARDS.md.
 - **Hardware not written.** `p4_panel10.h` stops a hardware build with an error: the MIPI-DSI panel, GT911 and backlight need Elecrow's V1.2 example once the unit arrives. `p4_10` is not in the GitHub build matrix yet.
 - Tour of the simulator renders: "Next Boat · 10.1\" display tour", https://claude.ai/artifact/42F7LPHt44ckhXMZqrpfLK
-- **Fixed (5" too):** "DAYS 4–10" on the 3-day forecast showed as "DAYS 4?". Cause: the C string "\\x9310" reads as one hex escape; split as "\\x93" "10". Not the font, as first noted.
+- **Fixed (5" too):** "DAYS 4–10" on the 3-day forecast showed as "DAYS 4?". Cause: the C string "\x9310" reads as one hex escape; split as "\x93" "10". Not the font, as first noted.
 
 ## What a board file holds
 - `BOARD_ID`, `BOARD_NAME`
