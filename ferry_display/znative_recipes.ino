@@ -6,7 +6,9 @@
 #if BOARD_NATIVE && BOARD_RECIPES
 #include "recipes_data.h"
 int recCardSide = 0, recZoomFrom = 4;
-bool recThumb = false;                                         // card photo as a tilted thumbnail in the header (option, 2026-12-13)                                           // zoomed card: 0 front, 1 back
+bool recThumb = false;
+bool recLibCards = false;                                      // library tiles with the card photo above the title (option, 2026-12-13)
+static int recPer() { return recLibCards ? 8 : 12; }                                         // card photo as a tilted thumbnail in the header (option, 2026-12-13)                                           // zoomed card: 0 front, 1 back
 int recView = 0, recCat = 0, recSel = 0, recScale = 1, recStep = 0, recPage = 0, recIngPg = 0; uint32_t recDone = 0;
 enum { RA_CAT0 = 0, RA_TILE0 = 8, RA_BACK = 24, RA_SCALE0 = 25, RA_COOK = 28, RA_NEXT = 29, RA_PREV = 30, RA_TABREC = 31, RA_TABCARD = 32,
        RA_ING0 = 33, RA_INGMORE = 49, RA_PGUP = 50, RA_PGDN = 51, RA_ZOOMF = 52, RA_ZOOMB = 53, RA_ZCLOSE = 54 };
@@ -111,13 +113,23 @@ static void drawRecLibrary() {
     pill(x, CY, w, CH, t, c == recCat, RA_CAT0 + c); x += w + 8;
   }
   int idx[REC_N]; int n = recFiltered(idx);
-  const int COLS = 4, ROWS = 3, PER = COLS * ROWS, GY = CY + CH + 14, GH = TAB_Y - GY - 14, GX = 16, GW = SW - 32 - 56;
+  const int COLS = 4, ROWS = recLibCards ? 2 : 3, PER = COLS * ROWS, GY = CY + CH + 14, GH = TAB_Y - GY - 14, GX = 16, GW = SW - 32 - 56;
   int pages = max(1, (n + PER - 1) / PER); if (recPage >= pages) recPage = pages - 1;
   const int TWd = (GW - (COLS - 1) * 12) / COLS, THt = (GH - (ROWS - 1) * 12) / ROWS;
   for (int k = 0; k < PER && recPage * PER + k < n; k++) {
     int i = idx[recPage * PER + k], tx = GX + (k % COLS) * (TWd + 12), ty = GY + (k / COLS) * (THt + 12);
     const Recipe& R = REC_LIST[i];
     NC.rrect(tx, ty, TWd, THt, 10, C_CHIP);
+    if (recLibCards) {                                           // card photo slot (tx+8, ty+8, TWd-16, 124), title and cook under it
+      NC.rrect(tx + 8, ty + 8, TWd - 16, 124, 7, C_BAR);
+      String T[2]; int nt = wrapN(R.title, NF_S17, TWd - 28, T, 2); if (nt < 0) { nt = 1; T[0] = fitN(R.title, NF_S17, TWd - 28); }
+      for (int j = 0; j < nt; j++) NC.text(tx + 14, ty + 156 + j * 21, T[j], NF_S17, C_TEXT);
+      int fw = R.flag ? NC.width(NF_L12, flagText(R.flag), 1) + 10 : 0;
+      NC.text(tx + 14, ty + THt - 12, fitN(R.from, NF_R13, TWd - 28 - fw), NF_R13, C_DIM);
+      if (R.flag) labelC(tx + TWd - 12, ty + THt - 12, flagText(R.flag), C_LATE2, 'r');
+      hit(tx, ty, TWd, THt, HA_REC0 + RA_TILE0 + k);
+      continue;
+    }
     String L[3]; int nl = wrapN(R.title, NF_S24, TWd - 32, L, 2);
     if (nl == 2 && R.flag) nl = -1;                               // a flag needs the second line: smaller title
     if (nl > 0) for (int j = 0; j < nl; j++) NC.text(tx + 16, ty + 36 + j * 30, L[j], NF_S24, C_TEXT);
@@ -311,7 +323,7 @@ void recipeAction(int act) {
   int a = act - HA_REC0;
   if (a >= RA_CAT0 && a < RA_CAT0 + 8) { recCat = a - RA_CAT0; recPage = 0; return; }
   if (a >= RA_TILE0 && a < RA_TILE0 + 16) {
-    int idx[REC_N]; int n = recFiltered(idx), k = recPage * 12 + a - RA_TILE0;
+    int idx[REC_N]; int n = recFiltered(idx), k = recPage * recPer() + a - RA_TILE0;
     if (k < n) { recSel = idx[k]; recView = 1; recDone = 0; recIngPg = 0; recScale = 1; }
     return;
   }

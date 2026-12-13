@@ -145,6 +145,7 @@ int main(){
     recView=2; recSel=find("Chicken Lasagna"); recStep=5; R("r_cook_lasagna.ppm");
     recSel=find("Hot Crab Dip"); recStep=3; R("r_cook_crab.ppm"); recStep=0; R("r_cook_crab1.ppm");
     recView=4; recScale=1; for(const char* t: {"Hot Crab Dip","Easy Cobbler","No-Egg Applesauce Cake"}){ recSel=find(t); std::string n=std::string("r_side_")+t[0]+t[1]+".ppm"; R(n.c_str()); }
+    recView=0; recLibCards=true; recCat=0; for(int pg=0;pg<4;pg++){ recPage=pg; std::string n="r_libcards"+std::to_string(pg)+".ppm"; R(n.c_str()); } recCat=3; recPage=0; R("r_libcards_gen3.ppm"); recCat=0; recPage=0; recLibCards=false;
     recThumb=true; recView=1; for(const char* t: {"Hot Crab Dip","Easy Cobbler","No-Egg Applesauce Cake"}){ recSel=find(t); std::string n=std::string("r_thumb_")+t[0]+t[1]+".ppm"; R(n.c_str()); } recThumb=false;
     recView=5; recSel=find("Hot Crab Dip"); recCardSide=0; R("r_zoom_crab_f.ppm"); recCardSide=1; R("r_zoom_crab_b.ppm");
     recSel=find("Easy Cobbler"); recCardSide=0; R("r_zoom_cob_f.ppm"); recCardSide=1; R("r_zoom_cob_b.ppm");
