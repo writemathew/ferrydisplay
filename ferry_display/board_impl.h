@@ -7,6 +7,11 @@
 #include "src/boards/board_rlcd42.h"
 #elif defined(BOARD_CROWPANEL_P4_5)
 #include "src/boards/board_crowpanel_p4_5.h"
+#elif defined(BOARD_CROWPANEL_P4_10)
+#include "src/boards/board_crowpanel_p4_10.h"
+#endif
+#ifndef BOARD_RECIPES
+#define BOARD_RECIPES 0            // 1 = Recipes page (10.1")
 #endif
 #ifndef BOARD_TOUCH
 #define BOARD_TOUCH 0

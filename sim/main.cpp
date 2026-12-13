@@ -22,11 +22,11 @@ int main(){
 #endif
   cfgName="Kitchen"; cfgSsid="Gilmore House"; cfgPlace="Bainbridge Island"; cfgPin="4821";
   boats[0]={"Chimacum",47.6075f,-122.4300f,290,false}; boats[1]={"Tacoma",47.6110f,-122.4650f,100,false}; boats[2]={"Wenatchee",47.6230f,-122.5080f,250,true}; nBoats=3; boats[1].late=7; boats[1].eta="6:09";
-  const char* tm_[]={"2026-11-30T18:05:00","2026-11-30T18:55:00","2026-11-30T19:40:00","2026-11-30T20:30:00","2026-11-30T21:20:00","2026-11-30T22:10:00","2026-11-30T23:05:00"};
-  const char* vn[]={"Chimacum","Tacoma","Tacoma","Chimacum","Tacoma","Chimacum","Tacoma"};
-  for(int i=0;i<7;i++){ schedA[i].time=tm_[i]; schedA[i].vessel=vn[i]; schedA[i].cars=i==0?42:i==1?118:-1; schedA[i].cancelled=i==3;
+  const char* tm_[]={"2026-11-30T18:05:00","2026-11-30T18:55:00","2026-11-30T19:40:00","2026-11-30T20:30:00","2026-11-30T21:20:00","2026-11-30T22:10:00","2026-11-30T23:05:00","2026-11-30T23:55:00","2026-12-01T00:50:00"};
+  const char* vn[]={"Chimacum","Tacoma","Tacoma","Chimacum","Tacoma","Chimacum","Tacoma","Chimacum","Tacoma"};
+  for(int i=0;i<SCHED_ROWS;i++){ schedA[i].time=tm_[i]; schedA[i].vessel=vn[i]; schedA[i].cars=i==0?42:i==1?118:-1; schedA[i].cancelled=i==3;
     schedB[i]=schedA[i]; schedB[i].cars=60+i*9; }
-  nSchedA=nSchedB=7; schedOk=dataOk=true; for(int i=0;i<3;i++){fromSea[i]=schedA[i];fromBbi[i]=schedB[i];} nSea=nBbi=3;
+  nSchedA=nSchedB=SCHED_ROWS; schedOk=dataOk=true; for(int i=0;i<3;i++){fromSea[i]=schedA[i];fromBbi[i]=schedB[i];} nSea=nBbi=3;
   wx.nowTime="2026-11-30T17:00"; wx.temp=44.6f; wx.feels=40.2f; wx.wind=9; wx.windDir=200; wx.humidity=82; wx.pressHpa=1011; wx.pressTrend=-2.1f;
   wx.code=61; wx.hi=47; wx.lo=39; wx.rainToday=0.18f; wx.nH=12;
   int cs[]={61,61,3,2,1,0,0,0,0,0,0,0};
@@ -129,6 +129,18 @@ int main(){
     setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; inSetup=true; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup.ppm");
     setupMsg="Couldn't join Gilmore House. Check the password, then save again on your phone."; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup_err.ppm");
     doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm"); inSetup=false; cfgIcal=""; }
+#endif
+#if BOARD_RECIPES
+  { page=11; recView=0; recCat=0; nativeDraw(11); display.savePPM(OUT_PREFIX "r_library.ppm");
+    recCat=7; nativeDraw(11); display.savePPM(OUT_PREFIX "r_preserves.ppm"); recCat=0;
+    recView=1; recSel=0; recScale=1; recDone=1; nativeDraw(11); display.savePPM(OUT_PREFIX "r_recipe.ppm");
+    recScale=2; recDone=0; nativeDraw(11); display.savePPM(OUT_PREFIX "r_recipe2x.ppm"); recScale=1;
+    recView=3; nativeDraw(11); display.savePPM(OUT_PREFIX "r_card.ppm");
+    recView=2; recStep=2; nativeDraw(11); display.savePPM(OUT_PREFIX "r_cook.ppm");
+    recStep=4; nativeDraw(11); display.savePPM(OUT_PREFIX "r_cook5.ppm"); recView=0; page=0; }
+#endif
+#ifdef SIM_NATIVE_ONLY
+  return 0;                                         // native screens only (the tests below wait on WiFi joins)
 #endif
   cfgDark=0; shot("1b_ferry_light",drawFerryB); cfgDark=1;
   setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; shot("9_setup",drawSetupScreen);

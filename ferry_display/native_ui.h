@@ -34,10 +34,16 @@
 #define C_VIOLET NB_RGB(0xC9, 0xB6, 0xFF)
 #define C_DARKTX NB_RGB(0x1A, 0x0E, 0x02)
 
-const int TAB_Y = 434, HDR_H = 40;                  // page tabs along the bottom, header strip at the top
+#ifndef NB_W
+#define NB_W 800                                    // native screen size, set by the board file (10.1": 1024x600)
+#define NB_H 480
+#endif
+const int SW = NB_W, SH = NB_H;
+const int DX = SW - 800, DY = SH - 480;             // extra room over the 5" layout (0 on the 5")
+const int TAB_Y = SH - 46, HDR_H = 40;              // page tabs along the bottom, header strip at the top
 
 struct NCanvas {
-  static const int W = 800, H = 480;
+  static const int W = SW, H = SH;
   uint16_t* fb = nullptr;
   int cx0 = 0, cy0 = 0, cx1 = W, cy1 = H;            // clip
 
@@ -121,8 +127,8 @@ struct NCanvas {
     float ya = 1e9, yb = -1e9, xa = 1e9, xb = -1e9;
     for (int i = 0; i < n; i++) { ya = min(ya, ys[i]); yb = max(yb, ys[i]); xa = min(xa, xs[i]); xb = max(xb, xs[i]); }
     int X0 = (int)floorf(xa), X1 = (int)ceilf(xb), Y0 = (int)floorf(ya), Y1 = (int)ceilf(yb);
-    if (X1 - X0 > 900 || Y1 - Y0 > 500) return;
-    static uint8_t cov[900];
+    if (X1 - X0 > SW + 100 || Y1 - Y0 > SH + 20) return;
+    static uint8_t cov[SW + 100];
     for (int y = Y0; y <= Y1; y++) {
       memset(cov, 0, X1 - X0 + 2);
       for (int s = 0; s < 4; s++) {
@@ -184,7 +190,7 @@ extern NCanvas NC;
 // hit areas for touch, set while a native page draws (action ids below)
 struct LScale { float lo, hi, step; const uint32_t* c; int n; const char* unit; };   // rain-map colour layer scale
 enum { HA_NONE, HA_ROUTE0 = 10, HA_VOICE = 30, HA_MOTIVATE, HA_DEMOTIVATE, HA_TAB0 = 40, HA_MGR_UP = 60, HA_MGR_DOWN, HA_MGR_SHOW, HA_MGR_MOVE, HA_MGR_SAVE,
-       HA_HOUR0 = 70, HA_ROW0 = 80, HA_RZOOM0 = 96, HA_ALLROUTES = 99, HA_FROUTE0 = 100, HA_LAYER0 = 120, HA_BOAT0 = 130, HA_CARDX = 140, HA_GEAR = 141, HA_FCVIEW0 = 142, HA_DAY0 = 150 };
+       HA_HOUR0 = 70, HA_ROW0 = 80, HA_RZOOM0 = 96, HA_ALLROUTES = 99, HA_FROUTE0 = 100, HA_LAYER0 = 120, HA_BOAT0 = 130, HA_CARDX = 140, HA_GEAR = 141, HA_FCVIEW0 = 142, HA_DAY0 = 150, HA_REC0 = 190 };   // HA_REC0..+63: recipes page (znative_recipes.ino)
 // screen position of a map view placed at (x0, y0)
 struct VXf { const WsfView* v; int x0, y0; float x(float lon) const { return x0 + (lon - v->lon0) * v->kx; } float y(float lat) const { return y0 + (v->lat1 - lat) * v->ky; } };
 struct HitArea { int16_t x, y, w, h; uint8_t act; };

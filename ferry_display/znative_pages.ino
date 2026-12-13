@@ -26,40 +26,47 @@ static String hm12t(time_t t) { struct tm lt; localtime_r(&t, &lt); return hm12(
 
 static void header(const String& left) {
   const bool withDate = true;
-  NC.fill(0, 0, 800, HDR_H, C_BG); NC.hline(0, 800, HDR_H - 1, C_RULE);
+  NC.fill(0, 0, SW, HDR_H, C_BG); NC.hline(0, SW, HDR_H - 1, C_RULE);
   NC.text(20, 26, left, NF_S14, C_TEXT, 'l', 2);
   String t = nowStr();
-  int w = NC.text(780, 26, t, NF_S14, C_TEXT, 'r', 1);
-  if (withDate) NC.text(780 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1);
+  int w = NC.text(SW - 20, 26, t, NF_S14, C_TEXT, 'r', 1);
+  if (withDate) NC.text(SW - 20 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1);
 }
 static const char* TAB_NAME[NPG] = {"FERRY", "SAILINGS", "FORECAST", "WEATHER",   // Mat 2026-12-08: Weather -> Forecast, Rain -> Weather (map + layers)
-                                      "CALENDAR", "TODAY", "TIDES", "SKY", "WEEK", "DETAIL", "QUOTE"};
+                                      "CALENDAR", "TODAY", "TIDES", "SKY", "WEEK", "DETAIL", "QUOTE"
+#if BOARD_RECIPES
+                                      , "RECIPES"                // 10.1" (Mat, 2026-12-13)
+#endif
+                                      };
+#if BOARD_RECIPES
+void drawRecipesN();                                          // znative_recipes.ino
+#endif
 static void gearIcon(float cx, float cy, uint16_t c, uint16_t hole) {   // 8 teeth, drawn as one polygon
   float xs[32], ys[32];
   for (int i = 0; i < 32; i++) { float a = 6.2831853f * i / 32 - 1.5707963f, r = (i % 4 == 1 || i % 4 == 2) ? 11.0f : 8.5f; xs[i] = cx + r * cosf(a); ys[i] = cy + r * sinf(a); }
   NC.poly(xs, ys, 32, c); NC.disc(cx, cy, 3.6f, hole);
 }
 static void tabBar() {
-  NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
-  const int GW = 58, TW = 800 - GW;                             // settings gear after the last tab (Mat, 2026-12-08)
-  NC.vline(TW, TAB_Y + 1, 480, C_RULE); gearIcon(TW + GW / 2, TAB_Y + 23, C_TAB, C_BAR); hit(TW, TAB_Y, GW, 480 - TAB_Y, HA_GEAR);
+  NC.fill(0, TAB_Y, SW, SH - TAB_Y, C_BAR); NC.hline(0, SW, TAB_Y, C_RULE);
+  const int GW = 58, TW = SW - GW;                              // settings gear after the last tab (Mat, 2026-12-08)
+  NC.vline(TW, TAB_Y + 1, SH, C_RULE); gearIcon(TW + GW / 2, TAB_Y + 23, C_TAB, C_BAR); hit(TW, TAB_Y, GW, SH - TAB_Y, HA_GEAR);
   int n = 0, list[NPG]; for (int i = 0; i < NPG; i++) if (pageOn(pgOrder[i])) list[n++] = pgOrder[i];
   for (int i = 0; i < n; i++) {
     int x0 = i * TW / n, x1 = (i + 1) * TW / n, pg = list[i];
-    if (pg == page) { NC.fill(x0, TAB_Y + 1, x1 - x0, 480 - TAB_Y - 1, C_SEL); NC.fill(x0, TAB_Y + 1, x1 - x0, 3, C_ACCENT); }
+    if (pg == page) { NC.fill(x0, TAB_Y + 1, x1 - x0, SH - TAB_Y - 1, C_SEL); NC.fill(x0, TAB_Y + 1, x1 - x0, 3, C_ACCENT); }
     NC.text((x0 + x1) / 2, TAB_Y + 28, TAB_NAME[pg], NF_L12, pg == page ? C_TEXT : C_TAB, 'm', 1);
-    hit(x0, TAB_Y, x1 - x0, 480 - TAB_Y, HA_TAB0 + pg);
+    hit(x0, TAB_Y, x1 - x0, SH - TAB_Y, HA_TAB0 + pg);
   }
 }
 static void managerBar() {               // page manager: buttons in place of the tabs
-  NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
+  NC.fill(0, TAB_Y, SW, SH - TAB_Y, C_BAR); NC.hline(0, SW, TAB_Y, C_RULE);
   const char* nm[5] = {"UP", "DOWN", mgrGrab ? "DROP" : "SHOW / HIDE", mgrGrab ? "CANCEL MOVE" : "MOVE", "SAVE"};
   const int act[5] = {HA_MGR_UP, HA_MGR_DOWN, HA_MGR_SHOW, HA_MGR_MOVE, HA_MGR_SAVE};
   for (int i = 0; i < 5; i++) {
-    int x0 = i * 160 + 6;
-    NC.rrect(x0, TAB_Y + 5, 148, 36, 18, i == 4 ? C_ACCENT : C_CHIP);
-    NC.text(x0 + 74, TAB_Y + 28, nm[i], NF_L12, i == 4 ? C_BAR : C_TEXT, 'm', 1);
-    hit(x0, TAB_Y, 148, 46, act[i]);
+    int x0 = i * (SW / 5) + 6;
+    NC.rrect(x0, TAB_Y + 5, SW / 5 - 12, 36, 18, i == 4 ? C_ACCENT : C_CHIP);
+    NC.text(x0 + SW / 10 - 6, TAB_Y + 28, nm[i], NF_L12, i == 4 ? C_BAR : C_TEXT, 'm', 1);
+    hit(x0, TAB_Y, SW / 5 - 12, 46, act[i]);
   }
 }
 void nativePush() { display.pushFrame(NC.fb); }
@@ -69,12 +76,12 @@ static bool ncReady() { if (!NC.fb) NC.fb = display.frame(); return NC.fb != nul
 void nativeMonoFlush() {
   if (!ncReady()) return;
   NC.clear(C_BG); nHits = 0;
-  const int OX = 120, OY = 7;
-  for (int oy = 0; oy < 420; oy++) {
-    float fy = (oy + 0.5f) * 300 / 420 - 0.5f; int y0 = (int)floorf(fy); float wy = fy - y0;
-    uint16_t* row = NC.fb + (OY + oy) * 800 + OX;
-    for (int ox = 0; ox < 560; ox++) {
-      float fx = (ox + 0.5f) * 400 / 560 - 0.5f; int x0 = (int)floorf(fx); float wx = fx - x0;
+  const int MH = TAB_Y - 14, MW = MH * 4 / 3, OX = (SW - MW) / 2, OY = 7;   // 5": 560x420
+  for (int oy = 0; oy < MH; oy++) {
+    float fy = (oy + 0.5f) * 300 / MH - 0.5f; int y0 = (int)floorf(fy); float wy = fy - y0;
+    uint16_t* row = NC.fb + (OY + oy) * SW + OX;
+    for (int ox = 0; ox < MW; ox++) {
+      float fx = (ox + 0.5f) * 400 / MW - 0.5f; int x0 = (int)floorf(fx); float wx = fx - x0;
       float v = (display.pageBit(x0, y0) * (1 - wx) + display.pageBit(x0 + 1, y0) * wx) * (1 - wy)
               + (display.pageBit(x0, y0 + 1) * (1 - wx) + display.pageBit(x0 + 1, y0 + 1) * wx) * wy;
       row[ox] = v <= 0 ? C_BG : NCanvas::mix(C_TEXT, C_BG, (int)(v * 256));
@@ -136,9 +143,13 @@ static void moonN(float cx, float cy, float r, float age) {
 }
 
 // ---------- ferry ----------
-static const int MAP_SY0 = 44;            // panel rows MAP_SY0 .. +125 fill screen rows 40..290 at 2x
-static inline float mapX(float px) { return px * 2; }
-static inline float mapY(float py) { return (py - MAP_SY0) * 2 + HDR_H; }
+// Bainbridge map: the 400-px-wide 1-bit panel map enlarged MAP_K times, screen rows HDR_H..MAP_BOT.
+// 5": 2x, panel rows 44..169 in rows 40..290. 10.1": 2.56x, the extra height shows more water north and south.
+static const int MAP_BOT = 290 + DY;
+static const float MAP_K = SW / 400.0f;
+static const float MAP_SY0 = 44 - ((MAP_BOT - HDR_H) / MAP_K - 125) / 2;
+static inline float mapX(float px) { return px * MAP_K; }
+static inline float mapY(float py) { return (py - MAP_SY0) * MAP_K + HDR_H; }
 static inline int mapWater(int x, int y) {                   // 1 = water, from the 1-bit map (panel coordinates)
   x = constrain(x, 0, 399); int r = constrain(y, MAP_B_Y0, MAP_B_Y0 + MAP_B_H - 1) - MAP_B_Y0;
   return (pgm_read_byte(&MAP_B[r * 50 + (x >> 3)]) >> (7 - (x & 7))) & 1;
@@ -171,25 +182,25 @@ static void drawFerryN() {
   header("BAINBRIDGE \xE2\x80\x93 SEATTLE");
   // map: 1-bit coastline enlarged 2x with smooth edges (drawn once, then copied)
   if (!layerRestore(1)) {
-  for (int oy = HDR_H; oy < 290; oy++) {
-    float fy = (oy - HDR_H + 0.5f) / 2 - 0.5f + MAP_SY0; int y0 = (int)floorf(fy); float wy = fy - y0;
-    uint16_t* row = NC.fb + oy * 800;
-    for (int ox = 0; ox < 800; ox++) {
-      float fx = (ox + 0.5f) / 2 - 0.5f; int x0 = (int)floorf(fx); float wx = fx - x0;
+  for (int oy = HDR_H; oy < MAP_BOT; oy++) {
+    float fy = (oy - HDR_H + 0.5f) / MAP_K - 0.5f + MAP_SY0; int y0 = (int)floorf(fy); float wy = fy - y0;
+    uint16_t* row = NC.fb + oy * SW;
+    for (int ox = 0; ox < SW; ox++) {
+      float fx = (ox + 0.5f) / MAP_K - 0.5f; int x0 = (int)floorf(fx); float wx = fx - x0;
       float w = (mapWater(x0, y0) * (1 - wx) + mapWater(x0 + 1, y0) * wx) * (1 - wy) + (mapWater(x0, y0 + 1) * (1 - wx) + mapWater(x0 + 1, y0 + 1) * wx) * wy;
       uint16_t c = NCanvas::mix(C_WATER, C_LAND, (int)(w * 256));
       float edge = 4 * w * (1 - w);                            // shoreline highlight
       row[ox] = edge > 0.05f ? NCanvas::mix(C_SHORE, c, (int)(edge * 200)) : c;
     }
   }
-  layerSave(1, 0, HDR_H, 800, 290 - HDR_H);
+  layerSave(1, 0, HDR_H, SW, MAP_BOT - HDR_H);
   }
-  NC.clip(0, HDR_H, 800, 290);
+  NC.clip(0, HDR_H, SW, MAP_BOT);
   // boats on the route
   float bx[4], by[4], ba[4]; int bi[4], nb = 0;
   for (int i = 0; i < nBoats && nb < 4; i++) {
     float px = projX(boats[i].lon), py = projY(boats[i].lat) + FB_DY;
-    if (py < MAP_SY0 - 4 || py > MAP_SY0 + 129) continue;
+    if (py < MAP_SY0 - 4 || py > MAP_SY0 + (MAP_BOT - HDR_H) / MAP_K + 4) continue;
     snapToRoute(px, py, boats[i].heading, bx[nb], by[nb], ba[nb]); bi[nb] = i; nb++;
   }
   // route dots
@@ -214,7 +225,7 @@ static void drawFerryN() {
     float x = mapX(bx[b]), y = mapY(by[b]);
     boatN(x, y, ba[b], B.estimated ? C_FAINT : late ? C_LATE : C_TEXT, B.estimated);
     // name under the boat (tap = boat card), then status; "+7 MIN" chip above when late (Mat, 2026-12-08)
-    bool below = y + 66 < 290;                                 // room under the boat, else the name goes above
+    bool below = y + 66 < MAP_BOT;                             // room under the boat, else the name goes above
     float ny = below ? y + 32 : y - 22;
     float sh = boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT); float sy = below ? y + sh : y;
     if (late) {
@@ -225,24 +236,25 @@ static void drawFerryN() {
       if (B.eta.length()) NC.text(x, below ? sy + 52 : y + 32, String("ARR ") + B.eta, NF_S14, C_LATE2, 'm', 1);
     } else if (!B.estimated && B.late >= 0) NC.text(x, below ? sy + 52 : y + 32, "ON TIME", NF_R13, C_DIM, 'm', 1);
   }
-  compassN(700, HDR_H + 64);
+  compassN(SW - 100, HDR_H + 64);
   NC.noClip();
   // departures
-  NC.fill(0, 290, 800, TAB_Y - 290, C_BG); NC.hline(0, 800, 290, C_RULE); NC.vline(400, 291, TAB_Y, C_RULE);
+  const int B = MAP_BOT, Y = DY;                               // departures band: same height as the 5", below the map
+  NC.fill(0, B, SW, TAB_Y - B, C_BG); NC.hline(0, SW, B, C_RULE); NC.vline(SW / 2, B + 1, TAB_Y, C_RULE);
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 420 : 20; Sailing* sl = c ? fromSea : fromBbi; int n = c ? nSea : nBbi;   // Seattle departures on the right
-    label(x0, 314, c ? "TO BAINBRIDGE" : "TO SEATTLE");
-    if (n == 0) { NC.text(x0, 368, dataOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M22, C_SOFT); continue; }
+    int x0 = c ? SW / 2 + 20 : 20; Sailing* sl = c ? fromSea : fromBbi; int n = c ? nSea : nBbi;   // Seattle departures on the right
+    label(x0, 314 + Y, c ? "TO BAINBRIDGE" : "TO SEATTLE");
+    if (n == 0) { NC.text(x0, 368 + Y, dataOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M22, C_SOFT); continue; }
     long dm = minutesFromIso(sl[0].time) - nowMinutes();
     String when = sl[0].cancelled ? String("CANCELLED") : dm <= 0 ? String("BOARDING") : dm < 60 ? String("IN ") + (int)dm + " MIN" : String("IN ") + (int)(dm / 60) + " H " + (int)(dm % 60) + " M";
-    labelC(x0 + 360, 314, when, sl[0].cancelled ? C_LATE : C_ACCENT, 'r');
+    labelC(x0 + SW / 2 - 40, 314 + Y, when, sl[0].cancelled ? C_LATE : C_ACCENT, 'r');
     for (int i = 0; i < n && i < 3; i++) {
-      int x = i == 0 ? x0 : x0 + 160 + (i - 1) * 100;
+      int x = i == 0 ? x0 : x0 + 160 + DX / 4 + (i - 1) * (100 + DX / 8);
       String t = hm(sl[i].time);
-      int w = NC.text(x, 372, t, i == 0 ? NF_D52 : NF_D26, sl[i].cancelled ? C_FAINT : i == 0 ? C_TEXT : C_SOFT);
-      if (sl[i].cancelled) NC.fill(x, i == 0 ? 352 : 362, w, 2, C_LATE);
-      carIconN(x, 392, C_DIM);
-      NC.text(x + 22, 402, sl[i].cancelled ? String("CXL") : sl[i].cars < 0 ? String("\xE2\x80\x93") : String(sl[i].cars), NF_S13, sl[i].cancelled ? C_LATE : C_DIM);
+      int w = NC.text(x, 372 + Y, t, i == 0 ? NF_D52 : NF_D26, sl[i].cancelled ? C_FAINT : i == 0 ? C_TEXT : C_SOFT);
+      if (sl[i].cancelled) NC.fill(x, (i == 0 ? 352 : 362) + Y, w, 2, C_LATE);
+      carIconN(x, 392 + Y, C_DIM);
+      NC.text(x + 22, 402 + Y, sl[i].cancelled ? String("CXL") : sl[i].cars < 0 ? String("\xE2\x80\x93") : String(sl[i].cars), NF_S13, sl[i].cancelled ? C_LATE : C_DIM);
     }
   }
 }
@@ -251,33 +263,34 @@ static void drawFerryN() {
 static void drawSailingsN() {
   const RouteDef& R = ROUTES[routeSel];
   header(String("SAILINGS  \xC2\xB7  ") + upper(R.title));
-  NC.vline(400, HDR_H, 380, C_RULE);
+  const int CWD = SW / 2 - 28, ROWS = 7 + DY / 43, SEP = 380 + DY;    // 10.1": wider columns, 9 rows
+  NC.vline(SW / 2, HDR_H, SEP, C_RULE);
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 414 : 14; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
+    int x0 = c ? SW / 2 + 14 : 14; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
     label(x0 + 10, 62, upper(String("To ") + (c ? R.b : R.a)));
-    labelC(x0 + 362, 62, "CAR SPACES", C_DIM, 'r');
+    labelC(x0 + CWD - 10, 62, "CAR SPACES", C_DIM, 'r');
     if (n == 0) { NC.text(x0 + 10, 110, schedOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
     bool prevPM = false;
-    for (int i = 0; i < n && i < 7; i++) {
+    for (int i = 0; i < n && i < ROWS; i++) {
       int y = 70 + i * 43;
-      if (i == 0) NC.rrect(x0, y, 372, 40, 7, C_SEL);
+      if (i == 0) NC.rrect(x0, y, CWD, 40, 7, C_SEL);
       bool pm = isPM(s[i].time); String t = (i == 0 || pm != prevPM) ? hmAP(s[i].time) : hm(s[i].time); prevPM = pm;
       uint16_t tc = s[i].cancelled ? C_FAINT : C_TEXT;
       int w = NC.text(x0 + 10, y + 29, t, i == 0 ? NF_S24 : NF_D20, tc);
       if (s[i].cancelled) NC.fill(x0 + 10, y + 20, w, 2, C_FAINT);
       String v = s[i].vessel; v.toUpperCase();
-      NC.text(x0 + 130, y + 26, v, NF_L12, s[i].cancelled ? C_FAINT : C_DIM, 'l', 1);
-      NC.text(x0 + 362, y + 27, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("\xE2\x80\x93") : String(s[i].cars), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
+      NC.text(x0 + 130 + DX / 8, y + 26, v, NF_L12, s[i].cancelled ? C_FAINT : C_DIM, 'l', 1);
+      NC.text(x0 + CWD - 10, y + 27, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("\xE2\x80\x93") : String(s[i].cars), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
     }
   }
-  NC.hline(0, 800, 380, C_RULE);
-  int x = 20 + label(20, 412, "ROUTE") + 14;
+  NC.hline(0, SW, SEP, C_RULE);
+  int x = 20 + label(20, 412 + DY, "ROUTE") + 14;
   for (int i = 0; i < NROUTES; i++) {
     String code = ROUTES[i].code; code.replace("-", "\xE2\x80\x93");
     int w = NC.width(NF_S13, code, 1) + 32;
-    NC.rrect(x, 389, w, 36, 18, i == routeSel ? C_ACCENT : C_CHIP);
-    NC.text(x + w / 2, 412, code, NF_S13, i == routeSel ? C_BAR : C_SOFT, 'm', 1);
-    hit(x, 384, w, 46, HA_ROUTE0 + i);
+    NC.rrect(x, 389 + DY, w, 36, 18, i == routeSel ? C_ACCENT : C_CHIP);
+    NC.text(x + w / 2, 412 + DY, code, NF_S13, i == routeSel ? C_BAR : C_SOFT, 'm', 1);
+    hit(x, 384 + DY, w, 46, HA_ROUTE0 + i);
     x += w + 10;
   }
 }
@@ -288,8 +301,8 @@ static uint16_t aqiCol(float a) { return a <= 50 ? NB_RGB(0x3C, 0xC4, 0x8A) : a 
 static const char* aqiWord(float a) { return a <= 50 ? "Good" : a <= 100 ? "Moderate" : a <= 150 ? "Unhealthy for some" : a <= 200 ? "Unhealthy" : "Very unhealthy"; }
 static const char* uvWord(float u) { return u < 3 ? "low" : u < 6 ? "moderate" : u < 8 ? "high" : u < 11 ? "very high" : "extreme"; }
 static void fcRail(int cur) {                                     // two dots, like the ferry routes: swipe up / down
-  NC.rrect(776, HDR_H + 150, 18, 40, 9, C_BAR);
-  for (int i = 0; i < 2; i++) NC.disc(785, HDR_H + 161 + i * 18, i == cur ? 5 : 3, i == cur ? C_ACCENT : C_FAINT);
+  NC.rrect(SW - 24, HDR_H + 150 + DY / 2, 18, 40, 9, C_BAR);
+  for (int i = 0; i < 2; i++) NC.disc(SW - 15, HDR_H + 161 + DY / 2 + i * 18, i == cur ? 5 : 3, i == cur ? C_ACCENT : C_FAINT);
 }
 static String dayName(const String& iso, int i) {                 // "2026-12-09" -> TODAY / TOMORROW / WED 9
   if (i == 0) return "TODAY"; if (i == 1) return "TOMORROW";
@@ -300,11 +313,11 @@ static String dayName(const String& iso, int i) {                 // "2026-12-09
 static void drawForecast3N() {
   WeatherData& w = wx;
   header(String("FORECAST  \xC2\xB7  3 DAYS  \xC2\xB7  ") + LOC_NAME);
-  if (w.nD < 3) { NC.text(400, 240, "Waiting for the daily forecast\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); fcRail(1); return; }
-  const int CW = 248;
+  if (w.nD < 3) { NC.text(SW / 2, SH / 2, "Waiting for the daily forecast\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); fcRail(1); return; }
+  const int CW = 248 + DX / 3, RS = 22 + DY / 15, O = 6 * (RS - 22);   // 10.1": wider columns, looser rows
   for (int k = 0; k < 3; k++) {
     int x0 = 24 + k * CW, iw = CW - 22;
-    if (k) NC.vline(x0 - 11, HDR_H + 14, 290, C_RULE);
+    if (k) NC.vline(x0 - 11, HDR_H + 14, 290 + O, C_RULE);
     labelC(x0, 66, dayName(w.dDate[k], k), k == 0 ? C_ACCENT : C_DIM, 'l');
     iconN(wmoKind(w.dCode[k], false), x0 + 26, 102, 52);
     int hw = NC.text(x0 + 62, 116, String((int)roundf(w.dHi[k])) + "\xC2\xB0", NF_D40, C_TEXT);
@@ -312,59 +325,61 @@ static void drawForecast3N() {
     String cond = wmoText(w.dCode[k]); cond.toLowerCase(); if (cond.length()) cond.setCharAt(0, toupper(cond.charAt(0)));
     NC.text(x0, 148, fitN(cond, NF_R16, iw), NF_R16, C_SOFT);
     infoRow(x0, iw, 178, "Rain", String((int)roundf(w.dPop[k])) + "%  \xC2\xB7  " + String(w.dRain[k], 2) + " in");
-    infoRow(x0, iw, 200, "Wind", String((int)roundf(w.dWind[k])) + " kt " + compass(w.dWdir[k]) + "  \xC2\xB7  " + (int)roundf(w.dWind[k] * 1.151f) + " mph");
-    infoRow(x0, iw, 222, "Gusts", String((int)roundf(w.dGust[k])) + " kt  \xC2\xB7  " + (int)roundf(w.dGust[k] * 1.151f) + " mph");
-    if (isnan(w.dAqi[k])) infoRow(x0, iw, 244, "Air", "\xE2\x80\x93");
+    infoRow(x0, iw, 178 + RS, "Wind", String((int)roundf(w.dWind[k])) + " kt " + compass(w.dWdir[k]) + "  \xC2\xB7  " + (int)roundf(w.dWind[k] * 1.151f) + " mph");
+    infoRow(x0, iw, 178 + 2 * RS, "Gusts", String((int)roundf(w.dGust[k])) + " kt  \xC2\xB7  " + (int)roundf(w.dGust[k] * 1.151f) + " mph");
+    if (isnan(w.dAqi[k])) infoRow(x0, iw, 178 + 3 * RS, "Air", "\xE2\x80\x93");
     else { String av = String((int)roundf(w.dAqi[k])) + " " + aqiWord(w.dAqi[k]); int vw = NC.width(NF_S13, av);
-      infoRow(x0, iw, 244, "Air", av); NC.disc(x0 + iw - vw - 10, 239, 4, aqiCol(w.dAqi[k])); }
-    infoRow(x0, iw, 266, "UV", isnan(w.dUv[k]) ? String("\xE2\x80\x93") : String((int)roundf(w.dUv[k])) + "  " + uvWord(w.dUv[k]));
-    infoRow(x0, iw, 288, "Sun", w.dRise[k] + " \xE2\x80\x93 " + w.dSet[k]);
+      infoRow(x0, iw, 178 + 3 * RS, "Air", av); NC.disc(x0 + iw - vw - 10, 173 + 3 * RS, 4, aqiCol(w.dAqi[k])); }
+    infoRow(x0, iw, 178 + 4 * RS, "UV", isnan(w.dUv[k]) ? String("\xE2\x80\x93") : String((int)roundf(w.dUv[k])) + "  " + uvWord(w.dUv[k]));
+ infoRow(x0, iw, 178 + 5 * RS, "Sun", w.dRise[k] + " \xE2\x80\x93 " + w.dSet[k]);
   }
   // the nod to 10 days: days 4-10, a range bar each on a shared scale
-  NC.hline(24, 768, 304, C_RULE);
-  label(24, 326, "DAYS 4\xE2\x80\x9310");
+  NC.hline(24, SW - 32, 304 + O, C_RULE);
+  label(24, 326 + O, "DAYS 4\xE2\x80\x9310");
   float mn = 1e9, mx = -1e9; for (int i = 3; i < w.nD; i++) { mn = min(mn, w.dLo[i]); mx = max(mx, w.dHi[i]); }
-  int nd = w.nD - 3, colW = (744 - 120) / max(1, nd);
+  int nd = w.nD - 3, colW = (SW - 56 - 120) / max(1, nd);
   for (int i = 3; i < w.nD; i++) {
     int cx = 24 + 120 + (i - 3) * colW + colW / 2;
-    labelC(cx, 326, dayName(w.dDate[i], i).substring(0, 3), C_DIM, 'm');
-    iconN(wmoKind(w.dCode[i], false), cx, 352, 26);
-    const int BY0 = 372, BH = 34;                                  // vertical range bar: low to high on the shared scale
+    labelC(cx, 326 + O, dayName(w.dDate[i], i).substring(0, 3), C_DIM, 'm');
+    iconN(wmoKind(w.dCode[i], false), cx, 352 + O, 26);
+    const int BY0 = 372 + O, BH = 34 + DY - O;                                  // vertical range bar: low to high on the shared scale
     float t0 = (w.dLo[i] - mn) / max(1.0f, mx - mn), t1 = (w.dHi[i] - mn) / max(1.0f, mx - mn);
     NC.rrect(cx - 3, BY0, 6, BH, 3, C_RULE);
     int ya = BY0 + BH - (int)(t1 * BH), yb = BY0 + BH - (int)(t0 * BH); NC.rrect(cx - 3, ya, 6, max(6, yb - ya), 3, C_ACCENT);
     NC.text(cx + 10, ya + 8, String((int)roundf(w.dHi[i])) + "\xC2\xB0", NF_L12, C_TEXT, 'l');
     NC.text(cx + 10, yb + 2, String((int)roundf(w.dLo[i])) + "\xC2\xB0", NF_L12, C_DIM, 'l');
-    if (w.dPop[i] >= 30) NC.text(cx, 424, String((int)roundf(w.dPop[i])) + "%", NF_L12, C_RAIN, 'm');
+    if (w.dPop[i] >= 30) NC.text(cx, 424 + DY, String((int)roundf(w.dPop[i])) + "%", NF_L12, C_RAIN, 'm');
   }
-  NC.rrect(24, 396, 96, 22, 11, C_BAR); NC.text(36, 411, "\xE2\x86\x91 Today", NF_R13, C_DIM);
-  hit(20, 390, 104, 34, HA_FCVIEW0);
+  NC.rrect(24, 396 + DY, 96, 22, 11, C_BAR); NC.text(36, 411 + DY, "\xE2\x86\x91 Today", NF_R13, C_DIM);
+  hit(20, 390 + DY, 104, 34, HA_FCVIEW0);
   fcRail(1);
 }
 static void drawWeatherN() {
   if (fcView == 1) { drawForecast3N(); return; }
   WeatherData& w = wx;
   header(String("FORECAST  \xC2\xB7  ") + LOC_NAME);
-  if (w.nowTime.length() == 0 || isnan(w.temp)) { NC.text(400, 240, "Waiting for weather\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); return; }
+  if (w.nowTime.length() == 0 || isnan(w.temp)) { NC.text(SW / 2, SH / 2, "Waiting for weather\xE2\x80\xA6", NF_M22, C_SOFT, 'm'); return; }
   struct tm lt; getLocalTime(&lt, 50); bool night = lt.tm_hour < 6 || lt.tm_hour >= 18;
-  int tw_ = NC.text(24, 150, String((int)roundf(w.temp)) + "\xC2\xB0", NF_D112, C_TEXT);
+  const int A = DY / 4, Bh = DY / 2, C = DY;                         // 10.1": the three bands spread down the taller screen
+  int tw_ = NC.text(24, 150 + A, String((int)roundf(w.temp)) + "\xC2\xB0", NF_D112, C_TEXT);
   int x = 24 + tw_ + 30;
   String cond = wmoText(w.code); cond.toLowerCase(); if (cond.length()) cond.setCharAt(0, toupper(cond.charAt(0)));
-  NC.text(x, 92, cond.length() ? cond : String("\xE2\x80\x93"), NF_S24, C_TEXT);
+  NC.text(x, 92 + A, cond.length() ? cond : String("\xE2\x80\x93"), NF_S24, C_TEXT);
   String det = (isnan(w.feels) ? String("") : String("Feels ") + (int)roundf(w.feels) + "\xC2\xB0  \xC2\xB7  ") + "High " + (int)roundf(w.hi) + "\xC2\xB0  \xC2\xB7  Low " + (int)roundf(w.lo) + "\xC2\xB0";
-  NC.text(x, 120, det, NF_R16, C_DIM);
+  NC.text(x, 120 + A, det, NF_R16, C_DIM);
   String rn = rainSummary(w); if (!isnan(w.rainToday) && w.rainToday > 0.004f) rn = String(w.rainToday, 2) + " in so far today  \xC2\xB7  " + rn;
-  NC.text(x, 146, rn, NF_R16, C_RAIN);
-  if (indoorText().length()) NC.text(x, 170, indoorText(), NF_R16, C_DIM);
-  iconN(wmoKind(w.code, night), 712, 108, 104);
-  NC.hline(24, 776, 186, C_RULE); NC.hline(24, 776, 318, C_RULE);
-  for (int i = 0; i < 6 && i < w.nH; i++) {
-    int cx = 24 + 63 + i * 125;
-    labelC(cx, 212, i == 0 ? String("NOW") : upper(hourLabel(w.hTime[i])), C_DIM, 'm');
+  NC.text(x, 146 + A, rn, NF_R16, C_RAIN);
+  if (indoorText().length()) NC.text(x, 170 + A, indoorText(), NF_R16, C_DIM);
+  iconN(wmoKind(w.code, night), SW - 88, 108 + A, 104);
+  NC.hline(24, SW - 24, 186 + Bh, C_RULE); NC.hline(24, SW - 24, 318 + Bh, C_RULE);
+  const int NHH = 6 + DX / 112, HSP = (SW - 50) / NHH;             // 10.1": 8 hours
+  for (int i = 0; i < NHH && i < w.nH; i++) {
+    int cx = 24 + (HSP + 1) / 2 + i * HSP;
+    labelC(cx, 212 + Bh, i == 0 ? String("NOW") : upper(hourLabel(w.hTime[i])), C_DIM, 'm');
     int h = w.hTime[i].substring(11, 13).toInt();
-    iconN(wmoKind(w.hCode[i], h < 6 || h >= 18), cx, 242, 40);
-    NC.text(cx, 290, String((int)roundf(w.hTemp[i])) + "\xC2\xB0", NF_M22, C_TEXT, 'm');
-    if (!isnan(w.hPop[i])) NC.text(cx, 309, String((int)roundf(w.hPop[i])) + "%", NF_L12, C_RAIN, 'm');
+    iconN(wmoKind(w.hCode[i], h < 6 || h >= 18), cx, 242 + Bh, 40);
+    NC.text(cx, 290 + Bh, String((int)roundf(w.hTemp[i])) + "\xC2\xB0", NF_M22, C_TEXT, 'm');
+    if (!isnan(w.hPop[i])) NC.text(cx, 309 + Bh, String((int)roundf(w.hPop[i])) + "%", NF_L12, C_RAIN, 'm');
   }
   // bottom row: humidity, wind, pressure, air quality (AQI moved here from the map, Mat 2026-12-08)
   const char* lab[4] = {"HUMIDITY", "WIND", "PRESSURE", "AIR QUALITY"};
@@ -373,17 +388,17 @@ static void drawWeatherN() {
                    String(w.pressHpa * 0.02953f, 2) + " in",
                    isnan(w.aqiNow) ? String("\xE2\x80\x93") : String((int)roundf(w.aqiNow))};
   for (int i = 0; i < 4; i++) {
-    int x0 = 24 + i * 192;
-    label(x0, 344, lab[i]);
-    int vw = NC.text(x0, 374, val[i], NF_M22, C_TEXT);
-    if (i == 1 && !isnan(w.wind)) NC.text(x0, 396, String((int)roundf(w.wind)) + " mph", NF_R13, C_DIM);
+    int x0 = 24 + i * (192 + DX / 4);
+    label(x0, 344 + C, lab[i]);
+    int vw = NC.text(x0, 374 + C, val[i], NF_M22, C_TEXT);
+    if (i == 1 && !isnan(w.wind)) NC.text(x0, 396 + C, String((int)roundf(w.wind)) + " mph", NF_R13, C_DIM);
     if (i == 2 && !isnan(w.pressTrend) && fabsf(w.pressTrend) >= 1.0f)
-      NC.text(x0 + vw + 8, 374, w.pressTrend < 0 ? "\xE2\x86\x93" : "\xE2\x86\x91", NF_M22, C_LATE);
-    if (i == 3 && !isnan(w.aqiNow)) { NC.disc(x0 + vw + 14, 366, 6, aqiCol(w.aqiNow)); NC.text(x0, 396, aqiWord(w.aqiNow), NF_R13, C_DIM); }
+      NC.text(x0 + vw + 8, 374 + C, w.pressTrend < 0 ? "\xE2\x86\x93" : "\xE2\x86\x91", NF_M22, C_LATE);
+    if (i == 3 && !isnan(w.aqiNow)) { NC.disc(x0 + vw + 14, 366 + C, 6, aqiCol(w.aqiNow)); NC.text(x0, 396 + C, aqiWord(w.aqiNow), NF_R13, C_DIM); }
   }
   fcRail(0);
-  NC.rrect(560, 408, 212, 22, 11, C_BAR); NC.text(572, 423, "\xE2\x86\x93 3 days \xC2\xB7 10-day outlook", NF_R13, C_DIM);
-  hit(556, 402, 220, 32, HA_FCVIEW0 + 1);
+  NC.rrect(SW - 240, 408 + C, 212, 22, 11, C_BAR); NC.text(SW - 228, 423 + C, "\xE2\x86\x93 3 days \xC2\xB7 10-day outlook", NF_R13, C_DIM);
+  hit(SW - 244, 402 + C, 220, 32, HA_FCVIEW0 + 1);
 }
 
 // ---------- sun and moon (rise/set by altitude, about +-2 min) ----------
@@ -431,7 +446,7 @@ static void drawTidesN() {
   header("TIDES  \xC2\xB7  BAINBRIDGE ISLAND");
   struct tm lt; getLocalTime(&lt, 50);
   long dayStart = daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday) * 86400L, nowW = dayStart + lt.tm_hour * 3600L + lt.tm_min * 60;
-  const int X0 = 24, X1 = 776, YT = 64, YB = 202;
+  const int X0 = 24, X1 = SW - 24, YT = 64, YB = 202 + DY / 2;   // 10.1": taller curve
   if (nTides >= 2) {
     float lo = 99, hi = -99;
     for (int x = X0; x <= X1; x += 4) { float v = tideAt(dayStart + (long)((x - X0) * 86400L / (X1 - X0))); lo = min(lo, v); hi = max(hi, v); }
@@ -465,7 +480,7 @@ static void drawTidesN() {
       if (next) NC.text(lx + 8, ly, "next", NF_R13, C_DIM);
     }
     {  // NOW label: beside the marker, else at the top of the dashed line, else just above the marker (photo 2026-12-08)
-      int nw = NC.width(NF_S13, nowS, 1); bool right = nx <= 600;
+      int nw = NC.width(NF_S13, nowS, 1); bool right = nx <= SW - 200;
       int cx[3] = {right ? (int)nx + 12 : (int)nx - 12 - nw, right ? (int)nx + 8 : (int)nx - 8 - nw, right ? (int)nx + 12 : (int)nx - 12 - nw};
       int cy[3] = {(int)ny + 5, YT - 6, (int)ny - 16};
       int pick = 0;
@@ -477,17 +492,17 @@ static void drawTidesN() {
       NC.rrect(cx[pick] - 4, cy[pick] - 15, nw + 8, 20, 4, C_BG);
       NC.text(cx[pick], cy[pick], nowS, NF_S13, C_LATE, 'l', 1);
     }
-  } else NC.text(400, 140, tideOk ? "No tide data" : "Loading tides\xE2\x80\xA6", NF_M18, C_SOFT, 'm');
+  } else NC.text(SW / 2, 140, tideOk ? "No tide data" : "Loading tides\xE2\x80\xA6", NF_M18, C_SOFT, 'm');
   const char* ax[5] = {"12A", "6A", "12P", "6P", "12A"};
   for (int i = 0; i < 5; i++) NC.text(X0 + i * (X1 - X0) / 4, YB + 18, ax[i], NF_L12, C_DIM, i == 0 ? 'l' : i == 4 ? 'r' : 'm');
   // sun and moon
-  const int TOPY = 252; NC.hline(24, 776, TOPY, C_RULE);
+  const int TOPY = 252 + DY / 2; NC.hline(24, SW - 24, TOPY, C_RULE);
   time_t m0 = localMidnight(), m1 = m0 + 86400;
   time_t rise = crossing(B_SUN, -0.833, m0, m1, true), set = crossing(B_SUN, -0.833, m0, m1, false);
   time_t dawn = crossing(B_SUN, -6, m0, m1, true), dusk = crossing(B_SUN, -6, m0, m1, false);
   time_t gEnd = crossing(B_SUN, 6, m0, m1, true), gStart = crossing(B_SUN, 6, m0, m1, false);
   time_t rY = crossing(B_SUN, -0.833, m0 - 86400, m0, true), sY = crossing(B_SUN, -0.833, m0 - 86400, m0, false);
-  const int CW = 224, C0 = 24, C1 = 288, C2 = 552;
+  const int CW = 224 + DX / 3, C0 = 24, C1 = 288 + DX / 3, C2 = 552 + 2 * DX / 3;
   label(C0, TOPY + 24, "SUNRISE"); label(C1, TOPY + 24, "SUNSET"); label(C2, TOPY + 24, "MOON");
   auto bigTime = [&](int x, time_t t, uint16_t c) {
     if (!t) { NC.text(x, TOPY + 70, "\xE2\x80\x93", NF_D40, c); return; }
@@ -525,20 +540,20 @@ static void drawTidesN() {
   else if (today <= jun21 && jun21 - today <= 45) { k = "Longest day"; v = jun21 == today ? String("Today") : dshort((time_t)(jun21 * 86400L + 20 * 3600)) + " Jun"; }
   infoRow(C2, CW, ry + 44, k, v);
   // next highs and lows, over the next day or so (Mat, 2026-12-07)
-  NC.hline(24, 776, 404, C_RULE);
-  labelC(24, 425, "NEXT TIDES", C_DIM, 'l');
+  NC.hline(24, SW - 24, 404 + DY, C_RULE);
+  labelC(24, 425 + DY, "NEXT TIDES", C_DIM, 'l');
   int cx = 132, shown = 0;
   for (int i = 0; i < nTides && shown < 4; i++) {
     if ((long)tides[i].t <= nowW) continue;
     long tt = (long)tides[i].t; long dd = tt / 86400L - today; int sod = tt % 86400L;
     String w = String(dd == 0 ? "" : dd == 1 ? "Tmrw " : "") + hm12(sod / 60);
     bool hiT = tides[i].type == 'H';
-    NC.text(cx, 425, hiT ? "\xE2\x86\x91" : "\xE2\x86\x93", NF_S14, hiT ? C_RAIN : C_DIM);
-    int ww = NC.text(cx + 16, 425, w, NF_S13, C_TEXT);
-    NC.text(cx + 16 + ww + 6, 425, String(tides[i].v, 1) + " ft", NF_R13, C_ACCENT);
-    cx += 162; shown++;
+    NC.text(cx, 425 + DY, hiT ? "\xE2\x86\x91" : "\xE2\x86\x93", NF_S14, hiT ? C_RAIN : C_DIM);
+    int ww = NC.text(cx + 16, 425 + DY, w, NF_S13, C_TEXT);
+    NC.text(cx + 16 + ww + 6, 425 + DY, String(tides[i].v, 1) + " ft", NF_R13, C_ACCENT);
+    cx += 162 + DX / 4; shown++;
   }
-  if (!shown) NC.text(cx, 425, tideOk ? "No tide data" : "Loading\xE2\x80\xA6", NF_R13, C_DIM);
+  if (!shown) NC.text(cx, 425 + DY, tideOk ? "No tide data" : "Loading\xE2\x80\xA6", NF_R13, C_DIM);
 }
 
 // ---------- today (on-device horoscope) ----------
@@ -604,7 +619,8 @@ static int wrapN(const String& s, const AAFont& f, int w, String* out, int maxL)
 static void drawTodayN() {
   int sn = ownerSign(), v = todayVoice();
   header(String("TODAY  \xC2\xB7  ") + upper(String(SIGN_NAME[sn])));
-  NC.vline(250, HDR_H, TAB_Y, C_RULE);
+  const int LW = 250 + DX / 4, LO = DY / 2;                        // 10.1": wider left column, reading gets the rest
+  NC.vline(LW, HDR_H, TAB_Y, C_RULE);
   NC.disc(52, 86, 30, C_SEL); signGlyphN(sn, 52, 86, 40, C_VIOLET);
   NC.text(98, 84, SIGN_NAME[sn], NF_D26, C_TEXT);
   String rg = SIGN_RANGE[sn]; rg.replace(" - ", " \xE2\x80\x93 ");
@@ -614,35 +630,36 @@ static void drawTodayN() {
   const int bb[6] = {B_MOON, B_MERCURY, B_VENUS, B_MARS, B_JUPITER, B_SATURN};
   String retro = "";
   for (int i = 0; i < 6; i++) {
-    int x = 20 + (i % 2) * 112, y = 140 + (i / 2) * 44;
+    int x = 20 + (i % 2) * (112 + DX / 8), y = 140 + (i / 2) * (44 + DY / 6);
     label(x, y, bn[i]);
     int w = NC.text(x, y + 22, SIGN_NAME[(int)(bodyLon(bb[i], d) / 30) % 12], NF_M18, C_TEXT);
     if (bodyRetro(bb[i], d)) { NC.text(x + w + 4, y + 22, "R", NF_L12, C_LATE); retro += String(retro.length() ? ", " : "") + PLANET_NAME[i - 1]; }
   }
-  NC.hline(20, 230, 282, C_RULE);
-  infoRow(20, 210, 306, "Season", SIGN_NAME[(int)(bodyLon(B_SUN, d) / 30) % 12]);
-  infoRow(20, 210, 328, "Moon", moonNextStr());              // "Moon next" + value overlapped on the P4 (photo 2026-12-08)
-  infoRow(20, 210, 350, "Retrograde", retro.length() ? retro : String("None"));
-  infoRow(20, 210, 372, "Station", nextStationStr());          // was "Next station": value got cut off
+  NC.hline(20, LW - 20, 282 + LO, C_RULE);
+  infoRow(20, LW - 40, 306 + LO, "Season", SIGN_NAME[(int)(bodyLon(B_SUN, d) / 30) % 12]);
+  infoRow(20, LW - 40, 328 + LO, "Moon", moonNextStr());              // "Moon next" + value overlapped on the P4 (photo 2026-12-08)
+  infoRow(20, LW - 40, 350 + LO, "Retrograde", retro.length() ? retro : String("None"));
+  infoRow(20, LW - 40, 372 + LO, "Station", nextStationStr());          // was "Next station": value got cut off
   // reading
   int moonSn = (int)(bodyLon(B_MOON, dayNumber(localNoon())) / 30) % 12;
   String r = READINGS[v][moonSn * 12 + sn];
   const AAFont* tiers[3] = {&NF_Q27, &NF_Q22, &NF_S17}; const int lh[3] = {35, 29, 23};
   String lines[14]; int n = -1, t = 0;
-  for (t = 0; t < 3; t++) { int m = wrapN(r, *tiers[t], 494, lines, 14); if (m > 0 && m * lh[t] <= 250) { n = m; break; } }
-  if (n < 0) { t = 2; n = max(0, wrapN(r, NF_S17, 494, lines, 14)); }
+  const int RX = LW + 28, RW = SW - LW - 56;                     // 5": 278, 494
+  for (t = 0; t < 3; t++) { int m = wrapN(r, *tiers[t], RW, lines, 14); if (m > 0 && m * lh[t] <= 250 + DY) { n = m; break; } }
+  if (n < 0) { t = 2; n = max(0, wrapN(r, NF_S17, RW, lines, 14)); }
   int y = 92;
-  for (int i = 0; i < n; i++) { NC.text(278, y, lines[i], *tiers[t], C_TEXT); y += lh[t]; }
+  for (int i = 0; i < n; i++) { NC.text(RX, y, lines[i], *tiers[t], C_TEXT); y += lh[t]; }
   (void)y;                                                     // no "after <voice>" credit: just the reading (Mat, 2026-12-07)
   // footer: phase, next new or full moon, next voice button
   double el = rev(bodyLon(B_MOON, d) - bodyLon(B_SUN, d)); bool waxing = el < 180;
   String ft = moonPhaseName(el); ft.toLowerCase(); ft.setCharAt(0, toupper(ft.charAt(0)));
   time_t nx = nextMoonPhase(time(nullptr), waxing ? 180 : 0);
   if (nx) { struct tm a; localtime_r(&nx, &a); char b2[20]; strftime(b2, sizeof b2, "%a %d %b", &a); String ds = b2; if (ds.charAt(4) == '0') ds.remove(4, 1); ft += String("  \xC2\xB7  ") + (waxing ? "full moon " : "new moon ") + ds; }
-  NC.text(278, 414, ft, NF_R13, C_DIM);
-  NC.rrect(626, 386, 152, 44, 22, C_EDGE); NC.rrect(627, 387, 150, 42, 21, C_CHIP);
-  NC.text(702, 413, "NEXT VOICE \xE2\x86\x92", NF_L12, C_TEXT, 'm', 1);
-  hit(616, 380, 172, 54, HA_VOICE);
+  NC.text(RX, 414 + DY, ft, NF_R13, C_DIM);
+  NC.rrect(SW - 174, 386 + DY, 152, 44, 22, C_EDGE); NC.rrect(SW - 173, 387 + DY, 150, 42, 21, C_CHIP);
+  NC.text(SW - 98, 413 + DY, "NEXT VOICE \xE2\x86\x92", NF_L12, C_TEXT, 'm', 1);
+  hit(SW - 184, 380 + DY, 172, 54, HA_VOICE);
 }
 
 // ---------- quote ----------
@@ -650,25 +667,26 @@ static void drawQuoteN() {
   long day = localDayNumber(); int idx = quoteToday(day); bool swapped = day == quoteSwapDay;
   header("QUOTE OF THE DAY");
   if (!swapped) {
-    NC.rrect(598, 54, 182, 44, 22, C_SUN); NC.text(689, 81, "MOTIVATE ME \xE2\x86\x91", NF_L12, C_DARKTX, 'm', 1); hit(588, 48, 202, 56, HA_MOTIVATE);
-    NC.rrect(578, 378, 202, 44, 22, C_EDGE); NC.rrect(579, 379, 200, 42, 21, C_CHIP);
-    NC.text(679, 405, "DEMOTIVATE ME \xE2\x86\x93", NF_L12, C_SOFT, 'm', 1); hit(568, 372, 222, 58, HA_DEMOTIVATE);
-  } else NC.text(780, 405, quoteSwapMood ? "MOTIVATED. ONE A DAY" : "DEMOTIVATED. ONE A DAY", NF_L12, C_DIM, 'r', 1);
-  NC.text(24, 405, String("No. ") + (idx + 1) + "  \xC2\xB7  one swap a day", NF_R13, C_FAINT);
+    NC.rrect(SW - 202, 54, 182, 44, 22, C_SUN); NC.text(SW - 111, 81, "MOTIVATE ME \xE2\x86\x91", NF_L12, C_DARKTX, 'm', 1); hit(SW - 212, 48, 202, 56, HA_MOTIVATE);
+    NC.rrect(SW - 222, 378 + DY, 202, 44, 22, C_EDGE); NC.rrect(SW - 221, 379 + DY, 200, 42, 21, C_CHIP);
+    NC.text(SW - 121, 405 + DY, "DEMOTIVATE ME \xE2\x86\x93", NF_L12, C_SOFT, 'm', 1); hit(SW - 232, 372 + DY, 222, 58, HA_DEMOTIVATE);
+  } else NC.text(SW - 20, 405 + DY, quoteSwapMood ? "MOTIVATED. ONE A DAY" : "DEMOTIVATED. ONE A DAY", NF_L12, C_DIM, 'r', 1);
+  NC.text(24, 405 + DY, String("No. ") + (idx + 1) + "  \xC2\xB7  one swap a day", NF_R13, C_FAINT);
   String q = String("\xE2\x80\x9C") + QUOTES[idx] + "\xE2\x80\x9D";
   const AAFont* tiers[4] = {&NF_Q32, &NF_Q27, &NF_Q22, &NF_S17}; const int lh[4] = {42, 36, 30, 24};
   String lines[16]; int n = -1, t = 0;
-  for (t = 0; t < 4; t++) { int m = wrapN(q, *tiers[t], 680, lines, 16); if (m > 0 && m * lh[t] + 40 <= 262) { n = m; break; } }
-  if (n < 0) { t = 3; n = max(0, wrapN(q, NF_S17, 680, lines, 16)); }
-  int blockH = n * lh[t] + 40, y = 106 + (262 - blockH) / 2 + lh[t] - 8;
-  for (int i = 0; i < n; i++) { NC.text(400, y, lines[i], *tiers[t], C_TEXT, 'm'); y += lh[t]; }
+  const int QW = 680 + DX / 2, QH = 262 + DY;           // 10.1": a little wider, not full width (line length)
+  for (t = 0; t < 4; t++) { int m = wrapN(q, *tiers[t], QW, lines, 16); if (m > 0 && m * lh[t] + 40 <= QH) { n = m; break; } }
+  if (n < 0) { t = 3; n = max(0, wrapN(q, NF_S17, QW, lines, 16)); }
+  int blockH = n * lh[t] + 40, y = 106 + (QH - blockH) / 2 + lh[t] - 8;
+  for (int i = 0; i < n; i++) { NC.text(SW / 2, y, lines[i], *tiers[t], C_TEXT, 'm'); y += lh[t]; }
   String au = String("\xE2\x80\x94  ") + QUOTE_AUTHORS[QUOTE_AUTHOR[idx]]; au.toUpperCase();
-  NC.text(400, y + 14, au, NF_S13, C_DIM, 'm', 2);
+  NC.text(SW / 2, y + 14, au, NF_S13, C_DIM, 'm', 2);
 }
 
 
 // ---------- rain & cloud (Kitsap map, OK / chips = hour) ----------
-static const int RM_W = 525, RM_H = 394;                    // map box, left of the side panel
+static const int RM_H = 394 + DY, RM_W = RM_H * 4 / 3;      // map box, left of the side panel (5": 525x394, 10.1": 685x514)
 static inline float landAt(int x, int y) { x = constrain(x, 0, 399); y = constrain(y, 0, 299); return bitAt(KITSAP_LAND, x, y) ? 1.f : 0.f; }
 static inline float coastAt(int x, int y) { x = constrain(x, 0, 399); y = constrain(y, 0, 299); return bitAt(KITSAP_COAST, x, y) ? 1.f : 0.f; }
 #define C_LAND2  NB_RGB(0x1E, 0x2A, 0x36)
@@ -814,7 +832,7 @@ static void drawRainN() {
   LScale sc = rainLayer > 0 ? layerScale(rainLayer, r, h) : LScale{0, 1, 1, COL_TEMP, 7, ""};
   for (int oy = 0; oy < RM_H; oy++) {
     float fy = (oy + 0.5f) * 300 / RM_H - 0.5f; int y0 = (int)floorf(fy); float wy = fy - y0;
-    uint16_t* row = NC.fb + (HDR_H + oy) * 800;
+    uint16_t* row = NC.fb + (HDR_H + oy) * SW;
     for (int ox = 0; ox < RM_W; ox++) {
       float fx = (ox + 0.5f) * 400 / RM_W - 0.5f; int x0 = (int)floorf(fx); float wx = fx - x0;
       uint16_t col; float lw = 1, shore = 0;
@@ -894,32 +912,32 @@ static void drawRainN() {
   }
   // side panel: always the Kitsap grid (finer around home)
   int hk = min(radarHour, max(0, rd.nHours - 1));
-  const int PX = RM_W + 20, PW = 800 - RM_W - 40;
+  const int PX = RM_W + 20, PW = SW - RM_W - 40, PY = DY / 3;   // 10.1": side panel blocks spread down
   NC.vline(RM_W, HDR_H, TAB_Y, C_RULE);
   float rh = rProjX(HOME_LON), rv = rProjY(HOME_LAT);
   if (rainLayer == 0) {
-    label(PX, 66, "RAIN HERE");
+    label(PX, 66 + PY, "RAIN HERE");
     float v0 = rdOk ? gridAt(rd.rain[0], rh, rv) : 0;
     const char* now = !rdOk ? "Waiting for data" : v0 < RAIN_MIN ? "Dry now" : v0 < 0.05f ? "Light rain now" : v0 < 0.2f ? "Rain now" : "Heavy rain now";
-    NC.text(PX, 96, now, NF_S24, C_TEXT);
+    NC.text(PX, 96 + PY, now, NF_S24, C_TEXT);
     String sum = rdOk ? radarSummary(rd) : String("");
-    if (sum.length()) { String lines[2]; int n = wrapN(sum, NF_R16, PW, lines, 2); for (int i = 0; i < max(0, n); i++) NC.text(PX, 120 + i * 20, lines[i], NF_R16, C_RAIN); }
+    if (sum.length()) { String lines[2]; int n = wrapN(sum, NF_R16, PW, lines, 2); for (int i = 0; i < max(0, n); i++) NC.text(PX, 120 + PY + i * 20, lines[i], NF_R16, C_RAIN); }
   } else {                                                       // colour layer: the value at home, big, in its ramp colour
     static const char* L[5] = {"", "TEMPERATURE HERE", "WIND HERE", "AIR QUALITY HERE", "WATER NEAR HOME"};
-    label(PX, 66, L[rainLayer]);
+    label(PX, 66 + PY, L[rainLayer]);
     float v = layerVal(rainLayer, rd, hk, rh, rv);
     uint16_t vc = layerCol(sc, v);
     String big = String((int)roundf(v)) + (rainLayer == 2 ? " kt" : rainLayer == 3 ? "" : "\xC2\xB0");
-    int bw = NC.text(PX, 128, big, NF_D40, C_TEXT);
-    NC.rrect(PX + bw + 12, 104, 14, 14, 7, vc);
+    int bw = NC.text(PX, 128 + PY, big, NF_D40, C_TEXT);
+    NC.rrect(PX + bw + 12, 104 + PY, 14, 14, 7, vc);
     const char* sub = rainLayer == 1 ? "Warmest to the south-east" : rainLayer == 2 ? "Gusty in the north" : rainLayer == 3 ? (v <= 50 ? "Good" : v <= 100 ? "Moderate" : "Unhealthy for some") : "Sea surface temperature";
     if (rainLayer == 2) {
-      NC.text(PX, 156, String((int)roundf(v * 1.151f)) + " mph", NF_S17, C_TEXT); NC.text(PX, 180, sub, NF_R16, C_SOFT);
+      NC.text(PX, 156 + PY, String((int)roundf(v * 1.151f)) + " mph", NF_S17, C_TEXT); NC.text(PX, 180 + PY, sub, NF_R16, C_SOFT);
     }
-    else NC.text(PX, 156, sub, NF_R16, C_SOFT);
+    else NC.text(PX, 156 + PY, sub, NF_R16, C_SOFT);
   }
   // next 2 hours in 15-minute steps (from the weather forecast)
-  const int BY = 232, BH = 72;
+  const int BY = 232 + 3 * DY / 4, BH = 72 + DY / 8;
   if (wx.nQ > 0) {
     float mx = 0.02f; for (int i = 0; i < wx.nQ; i++) mx = max(mx, wx.qRain[i]);
     int bw = (PW - 4 * (wx.nQ - 1)) / wx.nQ;
@@ -946,9 +964,9 @@ static void drawRainN() {
   int cw = (PW - 24) / 4;
   for (int k = 0; k < 4; k++) {
     int x = PX + k * (cw + 8);
-    NC.rrect(x, 380, cw, 40, 20, k == hk ? C_ACCENT : C_CHIP);
-    NC.text(x + cw / 2, 405, steps[k], NF_S13, k == hk ? C_BAR : C_SOFT, 'm', 1);
-    if (k < max(1, rd.nHours)) hit(x - 4, 374, cw + 8, 56, HA_HOUR0 + k);
+    NC.rrect(x, 380 + DY, cw, 40, 20, k == hk ? C_ACCENT : C_CHIP);
+    NC.text(x + cw / 2, 405 + DY, steps[k], NF_S13, k == hk ? C_BAR : C_SOFT, 'm', 1);
+    if (k < max(1, rd.nHours)) hit(x - 4, 374 + DY, cw + 8, 56, HA_HOUR0 + k);
   }
 }
 
@@ -964,17 +982,17 @@ static void drawCalendarN() {
   int y = lt.tm_year + 1900, m = lt.tm_mon + 1;
   const char* mon[12] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
   const char* wdn[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-  NC.vline(360, HDR_H, TAB_Y, C_RULE);
+  NC.vline(360 + DX / 3, HDR_H, TAB_Y, C_RULE);
   int w = NC.text(24, 112, String(lt.tm_mday), NF_D52, C_TEXT);
   NC.text(24 + w + 16, 88, String(mon[m - 1]) + " " + y, NF_M22, C_TEXT);
   NC.text(24 + w + 16, 110, wdn[lt.tm_wday], NF_R16, C_DIM);
-  const int GX = 24, GW = 312, CW = GW / 7, GY = 140;
+  const int GX = 24, GW = 312 + DX / 3, CW = GW / 7, GY = 140, RH = 46 + DY / 6;   // 10.1": bigger day cells
   const char* dn = "SMTWTFS";
   for (int j = 0; j < 7; j++) { char b[2] = {dn[j], 0}; NC.text(GX + j * CW + CW / 2, GY, b, NF_L12, C_DIM, 'm'); }
   NC.hline(GX, GX + GW, GY + 8, C_RULE);
   long first = daysFromCivil(y, m, 1); int fw = weekdayFromDays(first), nd = daysInMonth(y, m);
   for (int d = 1; d <= nd; d++) {
-    int idx = fw + d - 1, rr = idx / 7, j = idx % 7, cx = GX + j * CW + CW / 2, cy = GY + 30 + rr * 46;
+    int idx = fw + d - 1, rr = idx / 7, j = idx % 7, cx = GX + j * CW + CW / 2, cy = GY + 30 + rr * RH;
     bool ev = calHasEvent(first + d - 1), sel = first + d - 1 == calSel;
     if (d == lt.tm_mday) NC.disc(cx, cy - 5, 17, C_ACCENT);
     if (sel) { NC.ring(cx, cy - 5, 19, 2.0f, C_TEXT); }
@@ -983,7 +1001,7 @@ static void drawCalendarN() {
     hit(GX + j * CW, cy - 28, CW, 46, HA_DAY0 + d);                // tap a day (Mat, 2026-12-08)
   }
   // right side: "coming up" (Little Things today and tomorrow + events), or the tapped day. No "add your link" hint (Mat, 2026-12-08)
-  const int EX = 380, EW = 396;
+  const int EX = 380 + DX / 3, EW = SW - EX - 24;
   long today = daysFromCivil(y, m, lt.tm_mday);
   const char* wd[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
   const char* mo3[12] = {"JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"};
@@ -992,7 +1010,7 @@ static void drawCalendarN() {
     labelC(EX + 14, 66, calSel == today ? String("TODAY") : calSel == today + 1 ? String("TOMORROW") : String(wd[weekdayFromDays(calSel)]) + " " + dd + " " + mo3[mo - 1], C_ACCENT, 'l');
     labelC(EX + EW - 14, 66, "TAP AGAIN FOR COMING UP", C_DIM, 'r'); }
   else labelC(EX + 14, 66, "COMING UP", C_DIM, 'l');
-  CalItem it[5]; int ni = calItems(picked ? calSel : -1, it, 5);
+  CalItem it[6]; int ni = calItems(picked ? calSel : -1, it, 5 + DY / 70);
   if (ni == 0) { NC.text(EX + 14, 104, picked ? "Nothing that day" : calOk || cfgIcal.length() == 0 ? "Nothing scheduled" : "Loading calendar\xE2\x80\xA6", NF_M22, C_SOFT); return; }
   int yy = 78;
   for (int i = 0; i < ni; i++) {
@@ -1023,20 +1041,21 @@ static int qrN(const String& text, int x, int y, int maxPx) {
 // ---------- page manager (hold the tabs) ----------
 static void drawManagerN() {
   header("PAGES");
-  NC.vline(550, HDR_H, TAB_Y, C_RULE);
+  const int MW = 522 + DX / 2;                                   // 10.1": wider list, QR side moves right
+  NC.vline(550 + DX / 2, HDR_H, TAB_Y, C_RULE);
   for (int i = 0; i < NPG; i++) {
     int pg = pgOrder[i], y = HDR_H + 10 + i * 34; bool cur = i == mgrCursor, on = pageOn(pg);
-    if (cur) { NC.rrect(14, y, 522, 31, 6, mgrGrab ? C_LATE : C_ACCENT); NC.rrect(15, y + 1, 520, 29, 5, C_SEL); }
+    if (cur) { NC.rrect(14, y, MW, 31, 6, mgrGrab ? C_LATE : C_ACCENT); NC.rrect(15, y + 1, MW - 2, 29, 5, C_SEL); }
     NC.rrect(26, y + 5, 38, 21, 10, on ? C_ACCENT : C_RULE); NC.disc(on ? 54 : 36, y + 15.5f, 7.5f, on ? C_BAR : C_FAINT);
     NC.text(78, y + 21, PAGES[pg].name, cur ? NF_S17 : NF_R16, on ? C_TEXT : C_TAB);
-    if (PAGES[pg].legacy) labelC(520, y + 20, "OLDER", C_FAINT, 'r');
-    if (cur && mgrGrab) labelC(PAGES[pg].legacy ? 460 : 520, y + 20, "MOVING", C_LATE, 'r');
-    hit(14, y, 522, 32, HA_ROW0 + i);
+    if (PAGES[pg].legacy) labelC(MW - 2, y + 20, "OLDER", C_FAINT, 'r');
+    if (cur && mgrGrab) labelC(PAGES[pg].legacy ? MW - 62 : MW - 2, y + 20, "MOVING", C_LATE, 'r');
+    hit(14, y, MW, 32, HA_ROW0 + i);
   }
-  const int CX = 675;
+  const int CX = 675 + 3 * DX / 4;
   labelC(CX, 66, "SETTINGS ON YOUR PHONE", C_DIM, 'm');
   if (WiFi.status() == WL_CONNECTED) {
-    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 70, 80, 140);
+    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 70 - DY / 4, 80, 140 + DY / 2);
     int y = 80 + qw;
     NC.text(CX, y + 22, "Same WiFi, then scan", NF_R13, C_DIM, 'm');
     NC.text(CX, y + 46, slugName(cfgName, true) + ".local", NF_S17, C_TEXT, 'm');
@@ -1044,7 +1063,7 @@ static void drawManagerN() {
     NC.text(CX, y + 98, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
     if (battPct >= 0) NC.text(CX, y + 122, String("Battery ") + battPct + "%", NF_R13, C_DIM, 'm');
   } else NC.text(CX, 140, "No WiFi", NF_M18, C_SOFT, 'm');
-  NC.text(CX, 420, "Two fingers 5 s: WiFi setup", NF_R13, C_FAINT, 'm');
+  NC.text(CX, 420 + DY, "Two fingers 5 s: WiFi setup", NF_R13, C_FAINT, 'm');
 }
 
 // ---------- setup, done, update screens ----------
@@ -1058,20 +1077,20 @@ static void stepN(int x, int y, const char* num, const String& title, const Stri
   wrapLines(body, NF_R13, x + 46, y + 36, 400, 19, C_DIM, 2);
 }
 static void bottomBar(const char* left, const String& right) {
-  NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
+  NC.fill(0, TAB_Y, SW, SH - TAB_Y, C_BAR); NC.hline(0, SW, TAB_Y, C_RULE);
   NC.rrect(6, TAB_Y + 5, 220, 36, 18, C_CHIP); NC.text(116, TAB_Y + 28, left, NF_L12, C_TEXT, 'm', 1);
-  NC.text(786, TAB_Y + 28, right, NF_R13, C_FAINT, 'r');
+  NC.text(SW - 14, TAB_Y + 28, right, NF_R13, C_FAINT, 'r');
 }
 static void drawSetupN() {
   header("SET UP THIS DISPLAY");
-  NC.vline(500, HDR_H, TAB_Y, C_RULE);
+  NC.vline(500 + DX / 2, HDR_H, TAB_Y, C_RULE);
   NC.text(28, 84, "Let\xE2\x80\x99s get it on your WiFi.", NF_S24, C_TEXT);
   stepN(28, 106, "1", "Scan the code", String("Your phone joins ") + setupSsid + ", password " + setupPass + ".");
   stepN(28, 180, "2", "The setup page opens", "If it doesn\xE2\x80\x99t, open a browser and go to 192.168.4.1.");
   stepN(28, 254, "3", "Pick your home WiFi and save", "The display restarts and shows the ferries.");
   if (setupMsg.length()) { NC.rrect(28, 330, 450, 92, 8, C_CHIP); wrapLines(setupMsg, NF_R16, 44, 358, 418, 22, C_LATE2, 3); }
-  int qw = qrN(wifiQR(setupSsid, setupPass), 540, 66, 230);
-  NC.text(540 + qw / 2, 66 + qw + 26, "Point your phone camera here", NF_R13, C_DIM, 'm');
+  int qw = qrN(wifiQR(setupSsid, setupPass), 540 + DX / 2, 66, 230 + DY);
+  NC.text(540 + DX / 2 + qw / 2, 66 + qw + 26, "Point your phone camera here", NF_R13, C_DIM, 'm');
   bottomBar("CANCEL (LEFT HALF)", "Closes by itself in 15 min");
 }
 static void drawDoneN() {
@@ -1088,18 +1107,19 @@ static void drawDoneN() {
   row(doneKeyOk, doneKeyOk ? String("WSDOT key accepted") : String("WSDOT key not accepted"));
   row(doneGeoOk, doneGeoOk ? String("Weather for ") + cfgPlace : String("Town not found, using the last one"));
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
-  int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 560, 60, 180);
-  NC.text(560 + qw / 2, 60 + qw + 24, "SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
-  NC.text(560 + qw / 2, 60 + qw + 48, slugName(cfgName, true) + ".local  \xC2\xB7  PIN " + cfgPin, NF_S14, C_TEXT, 'm');
-  NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
+  const int QX = 560 + DX / 2;
+  int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, QX, 60, 180 + DY);
+  NC.text(QX + qw / 2, 60 + qw + 24, "SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
+  NC.text(QX + qw / 2, 60 + qw + 48, slugName(cfgName, true) + ".local  \xC2\xB7  PIN " + cfgPin, NF_S14, C_TEXT, 'm');
+  NC.fill(0, TAB_Y, SW, SH - TAB_Y, C_BAR); NC.hline(0, SW, TAB_Y, C_RULE);
   NC.text(20, TAB_Y + 28, "Starting in 30 s", NF_R13, C_FAINT);
-  NC.rrect(574, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(684, TAB_Y + 28, "GO NOW (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
+  NC.rrect(SW - 226, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(SW - 116, TAB_Y + 28, "GO NOW (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
 }
 static void drawUpdateN() {
   header("UPDATING");
-  NC.text(400, 200, "Updating firmware", NF_S24, C_TEXT, 'm');
-  NC.text(400, 236, updMsg, NF_M18, C_ACCENT, 'm');
-  NC.text(400, 270, "Keep it plugged in", NF_R16, C_DIM, 'm');
+  NC.text(SW / 2, SH / 2 - 40, "Updating firmware", NF_S24, C_TEXT, 'm');
+  NC.text(SW / 2, SH / 2 - 4, updMsg, NF_M18, C_ACCENT, 'm');
+  NC.text(SW / 2, SH / 2 + 30, "Keep it plugged in", NF_R16, C_DIM, 'm');
 }
 // render() calls this first: screens that have a colour version are drawn here
 bool nativeRender(void (*fn)()) {
@@ -1124,7 +1144,7 @@ struct LayerCache { int key; int16_t x, y, w, h; uint16_t* buf; };
 static LayerCache layers[12]; static int nLayers = 0;
 static bool layerRestore(int key) {
   for (int i = 0; i < nLayers; i++) if (layers[i].key == key) {
-    for (int r = 0; r < layers[i].h; r++) memcpy(NC.fb + (layers[i].y + r) * 800 + layers[i].x, layers[i].buf + r * layers[i].w, layers[i].w * 2);
+    for (int r = 0; r < layers[i].h; r++) memcpy(NC.fb + (layers[i].y + r) * SW + layers[i].x, layers[i].buf + r * layers[i].w, layers[i].w * 2);
     return true;
   }
   return false;
@@ -1137,7 +1157,7 @@ static void layerSave(int key, int x, int y, int w, int h) {
   uint16_t* b = (uint16_t*)heap_caps_malloc(w * h * 2, MALLOC_CAP_SPIRAM);
 #endif
   if (!b) return;
-  for (int r = 0; r < h; r++) memcpy(b + r * w, NC.fb + (y + r) * 800 + x, w * 2);
+  for (int r = 0; r < h; r++) memcpy(b + r * w, NC.fb + (y + r) * SW + x, w * 2);
   layers[nLayers++] = {key, (int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, b};
 }
 
@@ -1198,8 +1218,8 @@ static String routeNext(int r) {                                 // earliest cac
 }
 static void allRoutesBtn() { NC.rrect(12, HDR_H + 12, 142, 36, 18, C_EDGE); NC.rrect(13, HDR_H + 13, 140, 34, 17, C_BAR); NC.text(83, HDR_H + 35, "\xE2\x80\xB9 ALL ROUTES", NF_L12, C_TEXT, 'm', 1); hit(4, HDR_H + 4, 160, 52, HA_ALLROUTES); }
 static void routeRail(int cur) {
-  NC.rrect(776, HDR_H + 30, 18, 8 * 15 + 10, 9, C_BAR);
-  for (int i = 0; i < WSF_NROUTES; i++) NC.disc(785, HDR_H + 41 + i * 15, i == cur ? 5 : 3, i == cur ? C_ACCENT : C_FAINT);
+  NC.rrect(SW - 24, HDR_H + 30, 18, 8 * 15 + 10, 9, C_BAR);
+  for (int i = 0; i < WSF_NROUTES; i++) NC.disc(SW - 15, HDR_H + 41 + i * 15, i == cur ? 5 : 3, i == cur ? C_ACCENT : C_FAINT);
 }
 static String titleCase(const String& t) {
   String s = t; s.toLowerCase();
@@ -1211,7 +1231,7 @@ static void swipeHint(int cur) {
   if (cur > 0) s += String("\xE2\x86\x91 ") + titleCase(WSF_ROUTES[cur - 1].title);
   if (cur + 1 < WSF_NROUTES) s += String(s.length() ? "    " : "") + "\xE2\x86\x93 " + titleCase(WSF_ROUTES[cur + 1].title);
   int w = NC.width(NF_R13, s) + 20;
-  NC.rrect(12, 284 - 26, w, 22, 11, C_BAR); NC.text(22, 284 - 11, s, NF_R13, C_DIM);
+  NC.rrect(12, MAP_BOT - 6 - 26, w, 22, 11, C_BAR); NC.text(22, MAP_BOT - 6 - 11, s, NF_R13, C_DIM);
 }
 static void drawOverviewN() {
   header("WASHINGTON STATE FERRIES  \xC2\xB7  ALL ROUTES");
@@ -1228,19 +1248,20 @@ static void drawOverviewN() {
   NC.noClip();
   NC.text(8, HDR_H + v.h - 8, "\xC2\xA9 OpenStreetMap", NF_L12, C_FAINT);
   NC.vline(v.w, HDR_H, TAB_Y, C_RULE);
-  const int X = v.w + 14, RW = 800 - v.w - 28, RH = 45;
+  const int X = v.w + 14, RW = SW - v.w - 28, RH = (TAB_Y - HDR_H - 34) / WSF_NROUTES;   // 5": 45
   for (int r = 0; r < WSF_NROUTES; r++) {
     int y = HDR_H + r * RH;
-    if (r == fViewLast()) NC.fill(v.w + 1, y, 800 - v.w - 1, RH - 1, C_SEL);
+    if (r == fViewLast()) NC.fill(v.w + 1, y, SW - v.w - 1, RH - 1, C_SEL);
     String tt = titleCase(WSF_ROUTES[r].title);
-    NC.text(X, y + 20, fitN(tt, NF_S14, RW - 110), NF_S14, C_TEXT);
-    String nx = routeNext(r); NC.text(X, y + 37, nx.length() ? String("Next ") + nx : String("\xE2\x80\x93"), NF_R13, C_DIM);
+    const int RO = (RH - 45) / 2;
+    NC.text(X, y + 20 + RO, fitN(tt, NF_S14, RW - 110), NF_S14, C_TEXT);
+    String nx = routeNext(r); NC.text(X, y + 37 + RO, nx.length() ? String("Next ") + nx : String("\xE2\x80\x93"), NF_R13, C_DIM);
     int late = routeLate(r);
-    if (late >= LATE_MIN) { String c = String("+") + late + " MIN"; int w = NC.width(NF_L12, c, 1) + 16; NC.rrect(X + RW - 22 - w, y + 13, w, 20, 5, C_LATE); NC.text(X + RW - 22 - w / 2, y + 27, c, NF_L12, C_DARKTX, 'm', 1); }
-    else if (late >= 0) NC.text(X + RW - 22, y + 27, "ON TIME", NF_L12, C_DIM, 'r', 1);
-    NC.text(X + RW, y + 28, "\xE2\x80\xBA", NF_M18, C_FAINT, 'r');
-    NC.hline(v.w + 1, 800, y + RH - 1, C_CHIP);
-    hit(v.w + 1, y, 800 - v.w - 1, RH, HA_FROUTE0 + r);
+    if (late >= LATE_MIN) { String c = String("+") + late + " MIN"; int w = NC.width(NF_L12, c, 1) + 16; NC.rrect(X + RW - 22 - w, y + 13 + RO, w, 20, 5, C_LATE); NC.text(X + RW - 22 - w / 2, y + 27 + RO, c, NF_L12, C_DARKTX, 'm', 1); }
+    else if (late >= 0) NC.text(X + RW - 22, y + 27 + RO, "ON TIME", NF_L12, C_DIM, 'r', 1);
+    NC.text(X + RW, y + 28 + RO, "\xE2\x80\xBA", NF_M18, C_FAINT, 'r');
+    NC.hline(v.w + 1, SW, y + RH - 1, C_CHIP);
+    hit(v.w + 1, y, SW - v.w - 1, RH, HA_FROUTE0 + r);
   }
   NC.text(X, TAB_Y - 12, "Tap a route \xC2\xB7 pinch to zoom", NF_R13, C_FAINT);
 }
@@ -1252,25 +1273,26 @@ static void deparCols(int r) {
   if (R.nTerm == 2) { cols[0] = R.term[0]; cols[1] = R.term[1]; nc = 2; }
   else if (!strcmp(R.code, "ana-sj")) { cols[0] = 1; cols[1] = 10; cols[2] = 15; nc = 3; }
   else { for (int k = 0; k < 3 && k < R.nTerm; k++) cols[k] = R.term[k]; nc = min(3, R.nTerm); }
-  NC.fill(0, 290, 800, TAB_Y - 290, C_BG); NC.hline(0, 800, 290, C_RULE);
-  int cw = 800 / nc; long now = nowMinutes();
+  const int B = MAP_BOT, Y = DY;
+  NC.fill(0, B, SW, TAB_Y - B, C_BG); NC.hline(0, SW, B, C_RULE);
+  int cw = SW / nc; long now = nowMinutes();
   for (int c = 0; c < nc; c++) {
-    int x0 = c * cw + 20, id = cols[c]; if (c) NC.vline(c * cw, 291, TAB_Y, C_RULE);
+    int x0 = c * cw + 20, id = cols[c]; if (c) NC.vline(c * cw, B + 1, TAB_Y, C_RULE);
     String lab = nc == 2 ? String("FROM ") + termName(id) + "  \xE2\x86\x92  " + termName(cols[1 - c]) : String("FROM ") + termName(id);
-    labelC(x0, 314, fitN(lab, NF_L12, cw - 120), C_DIM, 'l');
-    if (!tdepMs[id]) { NC.text(x0, 366, "Loading\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
-    if (ntdep[id] == 0) { NC.text(x0, 366, "No more sailings today", NF_M18, C_SOFT); continue; }
+    labelC(x0, 314 + Y, fitN(lab, NF_L12, cw - 120), C_DIM, 'l');
+    if (!tdepMs[id]) { NC.text(x0, 366 + Y, "Loading\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
+    if (ntdep[id] == 0) { NC.text(x0, 366 + Y, "No more sailings today", NF_M18, C_SOFT); continue; }
     long dm = minutesFromIso(tdep[id][0].time) - now;
     String when = tdep[id][0].cxl ? String("CANCELLED") : dm <= 0 ? String("BOARDING") : dm < 60 ? String("IN ") + (int)dm + " MIN" : String("IN ") + (int)(dm / 60) + " H " + (int)(dm % 60) + " M";
-    labelC(c * cw + cw - 20, 314, when, tdep[id][0].cxl ? C_LATE : C_ACCENT, 'r');
-    bool big = nc == 2; int step = big ? 100 : 74;
+    labelC(c * cw + cw - 20, 314 + Y, when, tdep[id][0].cxl ? C_LATE : C_ACCENT, 'r');
+    bool big = nc == 2; int step = (big ? 100 : 74) + DX / (big ? 8 : 12);
     for (int i = 0; i < ntdep[id] && i < 3; i++) {
-      int x = i == 0 ? x0 : x0 + (big ? 160 : 110) + (i - 1) * step;
+      int x = i == 0 ? x0 : x0 + (big ? 160 + DX / 4 : 110 + DX / 6) + (i - 1) * step;
       const TDep& d = tdep[id][i];
-      int w = NC.text(x, 372, hm(d.time), i == 0 ? (big ? NF_D52 : NF_D40) : (big ? NF_D26 : NF_D20), d.cxl ? C_FAINT : i == 0 ? C_TEXT : C_SOFT);
-      if (d.cxl) NC.fill(x, i == 0 ? 352 : 362, w, 2, C_LATE);
-      if (nc == 2) { carIconN(x, 392, C_DIM); NC.text(x + 22, 402, d.cxl ? String("CXL") : d.cars < 0 ? String("\xE2\x80\x93") : String(d.cars), NF_S13, d.cxl ? C_LATE : C_DIM); }
-      else { String ds = ""; for (unsigned k = 0; k < d.dests.length(); k++) ds += String(k ? "+" : "") + d.dests.charAt(k); NC.text(x, 402, d.cxl ? String("CXL") : ds, NF_S13, d.cxl ? C_LATE : C_DIM); }
+      int w = NC.text(x, 372 + Y, hm(d.time), i == 0 ? (big ? NF_D52 : NF_D40) : (big ? NF_D26 : NF_D20), d.cxl ? C_FAINT : i == 0 ? C_TEXT : C_SOFT);
+      if (d.cxl) NC.fill(x, (i == 0 ? 352 : 362) + Y, w, 2, C_LATE);
+      if (nc == 2) { carIconN(x, 392 + Y, C_DIM); NC.text(x + 22, 402 + Y, d.cxl ? String("CXL") : d.cars < 0 ? String("\xE2\x80\x93") : String(d.cars), NF_S13, d.cxl ? C_LATE : C_DIM); }
+      else { String ds = ""; for (unsigned k = 0; k < d.dests.length(); k++) ds += String(k ? "+" : "") + d.dests.charAt(k); NC.text(x, 402 + Y, d.cxl ? String("CXL") : ds, NF_S13, d.cxl ? C_LATE : C_DIM); }
     }
   }
 }
@@ -1278,22 +1300,22 @@ static void drawRouteN(int r) {
   const WsfRoute& R = WSF_ROUTES[r]; const WsfView& v = WSF_VIEWS[R.view]; VXf m{&v, 0, HDR_H};
   header(R.title);
   drawWsfMap(v, 0, HDR_H, C_LAND);
-  NC.clip(0, HDR_H, 800, 290);
+  NC.clip(0, HDR_H, SW, MAP_BOT);
   for (int o = 0; o < WSF_NROUTES; o++) if (o != r && WSF_ROUTES[o].view >= 0) routeLines(m, o, false, C_EDGE);   // neighbours, faint
   routeLines(m, r, false, C_ROUTE);
   for (int k = 0; k < R.nTerm; k++) {                           // terminal dots now; names reserved so boat names avoid them,
     const WsfTerm* t = termById(R.term[k]); if (!t) continue;   // and drawn after the boats on a dark backing (photo/sim 2026-12-08)
     float x = m.x(t->lon), y = m.y(t->lat);
     NC.disc(x, y, 6, C_TEXT); NC.disc(x, y, 2.2f, C_WATER);
-    bool left = x > 620; int w = NC.width(NF_L12, t->name, 1);
+    bool left = x > SW - 180; int w = NC.width(NF_L12, t->name, 1);
     nameReserve(left ? x - 14 - w / 2 : x + 14 + w / 2, y + 22, w);
   }
   for (int i = 0; i < nAllB; i++) {
     const VBoat& B = allB[i]; if (B.route != R.code) continue;
-    float x = m.x(B.lon), y = m.y(B.lat); if (x < -20 || x > 820 || y < HDR_H - 20 || y > 310) continue;
+    float x = m.x(B.lon), y = m.y(B.lat); if (x < -20 || x > SW + 20 || y < HDR_H - 20 || y > MAP_BOT + 20) continue;
     bool late = !B.atDock && B.late >= LATE_MIN;
     boatN(x, y, (B.heading - 90) * DR, late ? C_LATE : C_TEXT, B.atDock);
-    bool below = y + 66 < 290; float ny = below ? y + 32 : y - 22;
+    bool below = y + 66 < MAP_BOT; float ny = below ? y + 32 : y - 22;
     float sh = boatName(x, ny, B.name, late ? C_LATE2 : C_TEXT); float sy = below ? y + sh : y;   // tap = boat card
     if (late) {
       String top = String("+") + B.late + " MIN"; int w = NC.width(NF_S14, top, 1) + 18;
@@ -1304,13 +1326,13 @@ static void drawRouteN(int r) {
   }
   for (int k = 0; k < R.nTerm; k++) {
     const WsfTerm* t = termById(R.term[k]); if (!t) continue;
-    float x = m.x(t->lon), y = m.y(t->lat); bool left = x > 620; int w = NC.width(NF_L12, t->name, 1);
+    float x = m.x(t->lon), y = m.y(t->lat); bool left = x > SW - 180; int w = NC.width(NF_L12, t->name, 1);
     int lx = left ? (int)x - 14 - w : (int)x + 14;
     NC.rrect(lx - 5, (int)y + 9, w + 10, 18, 5, NB_RGB(0x08, 0x11, 0x1B));
     labelC(left ? (int)x - 14 : (int)x + 14, (int)y + 22, t->name, C_DIM, left ? 'r' : 'l');
   }
   {                                                              // compass in whichever corner is clearest of terminals
-    const float cx[3] = {700, 700, 80}, cy[3] = {HDR_H + 64, HDR_H + 170, HDR_H + 120}; int bi = 0; float bd = -1;
+    const float cx[3] = {SW - 100.0f, SW - 100.0f, 80}, cy[3] = {HDR_H + 64, HDR_H + 170 + DY, HDR_H + 120 + DY / 2}; int bi = 0; float bd = -1;
     for (int c = 0; c < 3; c++) { float dmin = 1e9;
       for (int k = 0; k < R.nTerm; k++) { const WsfTerm* t = termById(R.term[k]); if (t) dmin = min(dmin, hypotf(m.x(t->lon) - cx[c], m.y(t->lat) - cy[c])); }
       for (int l = 0; l < R.nLeg; l++) for (int i = 0; i + 1 < R.leg[l].n; i++) for (int q = 0; q <= 4; q++) {   // and clear of the route lines
@@ -1333,7 +1355,7 @@ static void drawFerryPageN() {
 // ---------- entry points ----------
 bool nativeHas(int pg) {
   if (pg == 5) return !(cfgAstro.length() && hsOk);           // API horoscope keeps its 400x300 layout
-  return pg == 0 || pg == 1 || pg == 2 || pg == 3 || pg == 4 || pg == 6 || pg == 10;
+  return pg == 0 || pg == 1 || pg == 2 || pg == 3 || pg == 4 || pg == 6 || pg == 10 || (BOARD_RECIPES && pg == 11);
 }
 // ---------- boat cards (Mat, 2026-12-08): tap a boat's name on the ferry map ----------
 #include "vessels.h"
@@ -1359,8 +1381,8 @@ static void wrapDraw(const String& s, const AAFont& f, int x, int y, int w, int 
 }
 static void drawBoatCard(int vi) {
   const Vessel& V = VESSELS[vi];
-  for (int y = HDR_H; y < TAB_Y; y++) for (int x = 0; x < 800; x++) NC.fb[y * 800 + x] = NCanvas::mix(NB_RGB(4, 10, 16), NC.fb[y * 800 + x], 190);   // dim the map
-  const int X = 110, Y = 48, W = 580, H = 378;
+  for (int y = HDR_H; y < TAB_Y; y++) for (int x = 0; x < SW; x++) NC.fb[y * SW + x] = NCanvas::mix(NB_RGB(4, 10, 16), NC.fb[y * SW + x], 190);   // dim the map
+  const int W = 580, H = 378, X = (SW - W) / 2, Y = 48 + DY / 2;
   NC.rrect(X - 1, Y - 1, W + 2, H + 2, 14, C_EDGE); NC.rrect(X, Y, W, H, 13, NB_RGB(0x12, 0x26, 0x3A));
   int nw = NC.text(X + 22, Y + 50, V.name, NF_Q32, C_TEXT);
   int cw = NC.width(NF_L12, V.cls, 2) + 16; NC.rrect(X + 22 + nw + 12, Y + 28, cw, 22, 5, C_SEL); NC.text(X + 22 + nw + 20, Y + 44, V.cls, NF_L12, C_ACCENT, 'l', 2);
@@ -1396,7 +1418,7 @@ static void drawBoatCard(int vi) {
   NC.hline(X + 22, X + W - 22, Y + H - 38, C_RULE);
   labelC(X + 22, Y + H - 16, now.length() ? String("NOW  \xC2\xB7  ") + now : String("NOT IN SERVICE RIGHT NOW"), C_ACCENT, 'l');
   labelC(X + W - 22, Y + H - 16, "TAP TO CLOSE", C_FAINT, 'r');
-  nHits = 0; hit(0, 0, 800, 480, HA_CARDX);                      // any tap closes
+  nHits = 0; hit(0, 0, SW, SH, HA_CARDX);                      // any tap closes
 }
 void nativeDraw(int pg) {
   if (!ncReady()) return;
@@ -1411,6 +1433,9 @@ void nativeDraw(int pg) {
     case 5: drawTodayN(); break;
     case 6: drawTidesN(); break;
     case 10: drawQuoteN(); break;
+#if BOARD_RECIPES
+    case 11: drawRecipesN(); break;
+#endif
   }
   NC.noClip(); tabBar();
   if (pg == 0 && boatCard >= 0 && boatCard < NVESSELS) drawBoatCard(boatCard);

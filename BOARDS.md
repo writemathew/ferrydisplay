@@ -9,6 +9,17 @@ Pages and features are shared. Everything that differs between displays lives in
 | `crowpanel42` | Elecrow CrowPanel ESP32 4.2" e-paper (reference) | 400x300 e-paper, GxEPD2 SE0420NQ04 | MENU, rocker up/down/press, EXIT | - |
 | `p4_5` | Elecrow CrowPanel Advance 5.0 ESP32-P4 (DHE04005D) | 800x480 colour IPS: native colour pages (Ferry, Sailings, Weather, Rain, Calendar, Tides, Today, Quote, page manager, setup) with tabs; the three older pages enlarged 1.4x | touch: PREV, NEXT, MENU, OK strips | WiFi via on-board ESP32-C6 |
 | `rlcd42` | Waveshare ESP32-S3-RLCD-4.2 | 400x300 reflective LCD, ST7305 via U8g2 | KEY, BOOT | indoor temp/humidity (SHTC3), battery level |
+| `p4_10` | Elecrow CrowPanel Advanced 10.1 ESP32-P4 (DHE04310D) | 1024x600 colour IPS, MIPI-DSI: every native page laid out for 1024x600, plus Recipes | touch | WiFi via ESP32-C6. **Simulator only** (2026-12-13) |
+
+## p4_10: 10.1" port, step 1 (2026-12-13, Mat)
+Mat's choices: every page plus Recipes; recipe look A (navy); start the port in the firmware so the tour shows real renders.
+- **Size-independent native pages.** `native_ui.h` takes the screen size from the board (`NB_W`, `NB_H`, default 800x480) and gives `SW`, `SH`, `DX`, `DY` (extra room over the 5"). Every hard-coded 800/480 in `znative_pages.ino` now uses them, so the 5" renders are byte-identical to before (checked in the simulator against the pre-change renders).
+- **Text stays the same pixel size**; the 10.1" uses its extra room for bigger maps and more rows (9 sailings, 8 forecast hours, 6 calendar items, taller tide curve and day cells). Fonts are not scaled up: 118 px/in vs 187 px/in already makes text 1.6x larger.
+- **Maps.** Bainbridge 1-bit map enlarged 2.56x (shows more water north and south). `tools/genwsfmaps.py --10` writes `wsf_maps10_data.cpp` (overview 443x514, routes 1024x370, region 685x514, same geographic box as the 5" so the weather grid request is unchanged). Each data file compiles only for its own size.
+- **Recipes page** (`znative_recipes.ino`, `recipes_data.h`, page 11, only where `BOARD_RECIPES`): library with category chips and pages of 12 tiles, recipe view (ingredients with 1/2x 1x 2x and tap to tick, method, START COOKING), the card as written, cooking one step at a time (no night dim or sleep while cooking). Sample data: the 21 card titles and one full recipe (hot crab dip), not yet checked against the card. Real recipes will load from recipe.json on the TF card (RECIPES.md).
+- **Hardware not written.** `p4_panel10.h` stops a hardware build with an error: the MIPI-DSI panel, GT911 and backlight need Elecrow's V1.2 example once the unit arrives. `p4_10` is not in the GitHub build matrix yet.
+- Tour of the simulator renders: "Next Boat · 10.1\" display tour", https://claude.ai/artifact/42F7LPHt44ckhXMZqrpfLK
+- Found, not fixed (5" too): "DAYS 4–10" shows as "DAYS 4?" because the en dash is missing from the 12 px label font.
 
 ## What a board file holds
 - `BOARD_ID`, `BOARD_NAME`
