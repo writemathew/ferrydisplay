@@ -946,6 +946,7 @@ void setup() {
 extern "C" bool verifyRollbackLater() { return true; }
 
 bool pendingDraw = false; uint32_t drawAt = 0;
+#if !BOARD_NATIVE
 // ---------- page navigation on the 5-button e-paper board (Mat, 2026-12-14) ----------
 // UP/DOWN move between pages. MENU (or OK) goes inside a page; there UP/DOWN step through its views
 // (routes, maps, days...) and OK does the page's extra action (boat cards, next hour). EXIT goes back to the
@@ -1025,6 +1026,12 @@ bool navEvent(int ev) {
   if (navInside && (ev == EV_NEXT || ev == EV_PREV)) { navStep(ev == EV_NEXT ? 1 : -1); pendingDraw = true; drawAt = now + 120; return true; }
   return false;
 }
+#else
+bool navInside = false;                                            // the P4 is touch-only: no inside mode
+String navHint() { return ""; }
+bool navEvent(int) { return false; }
+static void navLeave() { navInside = false; }
+#endif
 
 // Touches, button presses and redraws. Runs from loop() and also while a network request is in flight
 // (uiPump, from netGet), so a slow server never freezes the screen; nested = called from uiPump.
