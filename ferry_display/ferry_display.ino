@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.10.0"
+#define FW_VERSION "1.10.1"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -992,6 +992,7 @@ void uiStep(bool nested) {
       struct tm lt; getLocalTime(&lt, 50); long d = daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, evArg);
       calSel = d == calSel ? -1 : d; calSelMs = millis(); pendingDraw = true; drawAt = millis();
     }
+#if !BOARD_NATIVE                                                  // the P4 build has no ferryBoatsE (ferry_e.ino): compile this only here
     else if ((ev == EV_OK || ev == EV_EXIT) && page == 0 && !BOARD_NATIVE) {   // ferry: OK next route, EXIT boat cards (2026-12-09)
       if (boatCard >= 0 && ev == EV_OK) boatCard = -1;                         // a card is open: OK closes it
       else if (ev == EV_OK) {
@@ -1006,6 +1007,7 @@ void uiStep(bool nested) {
       }
       pendingDraw = true; drawAt = millis() + 60;
     }
+#endif
     else if ((ev == EV_OK || ev == EV_EXIT) && page == 2 && !BOARD_NATIVE) {   // weather: today <-> 3 days + days 4-10
       fcView = ev == EV_EXIT ? 0 : 1 - fcView; pendingDraw = true; drawAt = millis() + 60;
     }
