@@ -90,9 +90,16 @@ void drawQuote() {
   // MENU and EXIT are on the right edge (MENU near the top, EXIT near the bottom). Their labels sit on the
   // header and footer rules, which stop short of the words, with arrows pointing at the buttons.
   bool swapped = day == quoteSwapDay;
-  tx(12, 7, String("QUOTE OF THE DAY  ") + DOT + "  " + upper(String(db)), F_LAB, 'l', 1);
   int topY = 34;
   const int HR = 23;                               // header rule (was 19; Mat: a bit lower)
+#if !BOARD_NATIVE
+  if (navInside) { hdrA("QUOTE", ""); swapped = true; }   // inside: UP / DOWN swap (2026-12-14)
+  else { tx(12, 7, String("QUOTE OF THE DAY  ") + DOT + "  " + upper(String(db)), F_LAB, 'l', 1);
+    if (day != quoteSwapDay) { int w = tw(F_LAB, BTN_MENU "  MORE", 1); tx(389 - w, HR - 7, BTN_MENU "  MORE", F_LAB, 'l', 1); hline(12, 390 - w - 8, HR); } else hline(12, 388, HR); }
+  if (false)
+#else
+  tx(12, 7, String("QUOTE OF THE DAY  ") + DOT + "  " + upper(String(db)), F_LAB, 'l', 1);
+#endif
   if (swapped || !QUOTE_EDGE_LABELS) hline(12, 388, HR);
   else { int w = tw(F_LAB, "MOTIVATE ME", 1); tx(389 - w, HR - 7, "MOTIVATE ME", F_LAB, 'l', 1); arrowRight(395, HR); hline(12, 390 - w - 8, HR); }
 
@@ -120,7 +127,9 @@ void drawQuote() {
   }
 
   tx(12, 280, String("NO. ") + (idx + 1), F_LAB, 'l', 1);
-  if (!swapped && QUOTE_EDGE_LABELS) { int w = tw(F_LAB, "DEMOTIVATE ME", 1); tx(389 - w, 265, "DEMOTIVATE ME", F_LAB, 'l', 1); arrowRight(395, 272); hline(12, 390 - w - 8, 272); }
+  if (!BOARD_NATIVE && navInside && day != quoteSwapDay) { hline(12, 388, 272); tx(388, 280, "ONE SWAP A DAY", F_LAB, 'r', 1); }
+  else if (!BOARD_NATIVE && day != quoteSwapDay) hline(12, 388, 272);
+  else if (!swapped && QUOTE_EDGE_LABELS) { int w = tw(F_LAB, "DEMOTIVATE ME", 1); tx(389 - w, 265, "DEMOTIVATE ME", F_LAB, 'l', 1); arrowRight(395, 272); hline(12, 390 - w - 8, 272); }
   else if (!swapped) { hline(12, 388, 272); tx(388, 280, HINT_QUOTE, F_LAB, 'r', 1); }   // boards without edge labels
   else { hline(12, 388, 272); tx(388, 280, quoteSwapMood ? "MOTIVATED. ONE A DAY" : "DEMOTIVATED. ONE A DAY", F_LAB, 'r', 1); }
 }

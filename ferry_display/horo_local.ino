@@ -104,7 +104,8 @@ void drawHoroscopeLocal() {
   time_t nx = nextMoonPhase(time(nullptr), waxing ? 180 : 0);   // waxing: next full moon; waning: next new moon
   if (nx) { struct tm ftm; localtime_r(&nx, &ftm); char b2[12]; strftime(b2, sizeof b2, "%b %d", &ftm); ft += String("  ") + DOT + (waxing ? "  FULL " : "  NEW ") + b2; }
   tx(12, 278, upper(ft), F_LAB, 'l', 1);
-  if (VOICE_ARROW) { tx(380, 278, VOICE_HINT, F_LAB, 'r', 1); arrowRight(384, 283); }   // EXIT (or OK) = next voice
+  if (!BOARD_NATIVE && KEY_PREV >= 0) { if (!navInside) tx(388, 278, BTN_MENU "  VOICES", F_LAB, 'r', 1); }   // 2026-12-14: inside the page, UP / DOWN
+  else if (VOICE_ARROW) { tx(380, 278, VOICE_HINT, F_LAB, 'r', 1); arrowRight(384, 283); }   // EXIT (or OK) = next voice
   else tx(388, 278, VOICE_HINT, F_LAB, 'r', 1);
 }
 

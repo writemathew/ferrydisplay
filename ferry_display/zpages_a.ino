@@ -77,7 +77,7 @@ void drawScheduleA() {
     x += w + 3;
   }
   hline(12, 388, 206);
-  tx(12, 214, BTN_OK "  NEXT ROUTE", F_LAB, 'l', 1);
+  if (!navInside) tx(12, 214, BTN_MENU "  ROUTES", F_LAB, 'l', 1);
   tx(12, 232, R.title, F_T30);
   tx(12, 276, "Sailings left today", F_BODY);
 }
@@ -124,7 +124,7 @@ void drawWeatherA() {
   }
   String rs = upper(rainSummary(w)); if (!isnan(w.rainToday)) rs += String("  ") + DOT + "  " + String(w.rainToday, 2) + " IN TODAY";
   tx(12, 284, fitText(rs, F_LAB, 290), F_LAB, 'l', 1);
-  if (wx.nD >= 3) tx(388, 284, BTN_OK "  3 DAYS", F_LAB, 'r', 1);
+  if (wx.nD >= 3 && !navInside) tx(388, 284, BTN_MENU "  3 DAYS", F_LAB, 'r', 1);
 }
 
 // ---------- 3 days + days 4-10 (OK on the Weather page; Mat 2026-12-09: legibility first) ----------
@@ -275,11 +275,13 @@ void drawRadarA() {
   }
   const char* lname[3] = {"RAIN & CLOUD", "TEMPERATURE", "WIND"};
   { String t = String(wide ? "PUGET SOUND" : "KITSAP") + "  " + DOT + "  " + lname[layer]; int bw = tw(F_LAB, t, 1) + 20;
-    display.fillRect(0, 0, bw, 21, WHT); hline(0, bw, 20); vline(bw - 1, 0, 20);
-    tx(10, 6, t, F_LAB, 'l', 1); }
-  { String t = BTN_BACK "  NEXT MAP"; int bw = tw(F_LAB, t, 1) + 20;
-    display.fillRect(400 - bw, 0, bw, 21, WHT); hline(400 - bw, 400, 20); vline(400 - bw, 0, 20);
-    tx(390, 6, t, F_LAB, 'r', 1); }
+    uint16_t bgc = navInside ? BLK : WHT, fgc = navInside ? WHT : BLK;              // inside the page: black boxes
+    display.fillRect(0, 0, bw, 21, bgc); hline(0, bw, 20); vline(bw - 1, 0, 20);
+    tx(10, 6, t, F_LAB, 'l', 1, fgc);
+    String h = navInside ? navHint() : String(BTN_MENU "  MAPS"); int hw = tw(F_LAB, h, 1) + 20 + (navInside ? 22 : 0);
+    display.fillRect(400 - hw, 0, hw, 21, bgc); hline(400 - hw, 400, 20); vline(400 - hw, 0, 20);
+    if (navInside) udArrows(390 - tw(F_LAB, h, 1) - 22, 7, WHT);
+    tx(390, 6, h, F_LAB, 'r', 1, fgc); }
   int hx = mapX(wide, HOME_LON), hy = mapY(wide, HOME_LAT);
   display.fillCircle(hx, hy, 5, WHT); display.drawCircle(hx, hy, 4, BLK); display.fillCircle(hx, hy, 1, BLK);
   display.fillRect(hx + 7, hy - 9, 32, 11, WHT); tx(hx + 8, hy - 8, "HOME", F_LAB, 'l', 1);
@@ -332,7 +334,9 @@ void drawCalendarA() {
   long todayN = daysFromCivil(y, m, lt.tm_mday);
   if (calSel >= 0) { int sy, sm, sd; civilFromDays(calSel, sy, sm, sd); y = sy; m = sm; }   // a picked day in another month shows that month
   const char* mon[12] = {"January","February","March","April","May","June","July","August","September","October","November","December"};
-  hline(12, 210, 14); hline(226, 388, 14);
+  if (navInside) { display.fillRect(0, 0, 400, 13, BLK); tx(12, 3, "CALENDAR", F_LAB, 'l', 1, WHT);   // inside: a black bar with the keys
+    String h = navHint(); int hw = tw(F_LAB, h, 1); udArrows(388 - hw - 22, 4, WHT); tx(388, 3, h, F_LAB, 'r', 1, WHT); }
+  else { hline(12, 210, 14); hline(226, 388, 14); }
   char mm[4]; snprintf(mm, sizeof mm, "%02d", m);
   tx(10, 18, mm, F_MON);
   tx(388, 18, mon[m - 1], F_T20, 'r'); tx(388, 42, String(y), F_T14M, 'r');
@@ -362,7 +366,8 @@ void drawCalendarA() {
     String t = calSel == today ? String("TODAY") : calSel == today + 1 ? String("TOMORROW") : String(wd[weekdayFromDays(calSel)]) + " " + dd + " " + mo3[mo - 1];
     tx(ex, 130, t, F_LAB, 'l', 1); }
   else tx(ex, 130, "COMING UP", F_LAB, 'l', 1);
-  tx(388, 130, picked ? BTN_BACK "  BACK" : BTN_OK " DAYS", F_LAB, 'r', 1);
+  if (!navInside) { String h = BTN_MENU "  DAYS"; if (tw(F_LAB, h, 1) + tw(F_LAB, picked ? "" : "COMING UP", 1) + 10 > 152) h = BTN_MENU;
+    tx(388, 130, h, F_LAB, 'r', 1); }
   CalItem it[6]; int ni = calItems(picked ? calSel : -1, it, 6);
   if (ni == 0) { tx(ex, 150, picked ? "Nothing that day" : calOk || cfgIcal.length() == 0 ? "Nothing scheduled" : "Loading calendar...", F_T14); return; }
   // each row: day / time line, then the title on up to two lines (legibility first, Mat 2026-12-09).

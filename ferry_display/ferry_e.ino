@@ -38,7 +38,7 @@ void drawRouteE(int r) {
     for (float t = 0; t < L; t += 3) { int px = lroundf(x0 + (x1 - x0) * t / L), py = lroundf(y0 + (y1 - y0) * t / L); if (py > 22 && py < 218) display.fillRect(px, py, 2, 2, fg); }
   }
   // terminals: dots now, names reserved now (first clear corner) and drawn last
-  eReserve(9, 204, 9 + tw(F_LAB, String(BTN_OK "  NEXT ROUTE   ") + DOT + "   " + BTN_BACK "  BOATS", 1) + 6, 216);   // hint chip
+  if (ferryHintText().length()) eReserve(9, 204, 9 + tw(F_LAB, ferryHintText(), 1) + 6, 216);   // hint chip
   struct TL { int x, y; String t; char al; } tl[5]; int ntl = 0;
   for (int k = 0; k < R.nTerm && k < 5; k++) { const WsfTerm* t = termByIdE(R.term[k]); if (t) eReserve(m.x(t->lon) - 6, m.y(t->lat) - 6, m.x(t->lon) + 6, m.y(t->lat) + 6); }
   for (int k = 0; k < R.nTerm && k < 5; k++) {

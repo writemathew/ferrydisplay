@@ -963,7 +963,7 @@ String navHint() {
     case 3: return String("MAP") + dot + "OK HOUR" + dot + "EXIT";
     case 4: return String("DAY") + dot + "EXIT";
     case 5: return String("VOICE") + dot + "EXIT";
-    case 10: return String("UP MOTIVATE, DOWN DEMOTIVATE") + dot + "EXIT";
+    case 10: return String("MOTIVATE / DEMOTIVATE") + dot + "EXIT";       // UP motivates, DOWN demotivates
   }
   return "EXIT";
 }
