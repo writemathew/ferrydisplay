@@ -461,7 +461,7 @@ String clockSig(int gran) {
 }
 // Ferry page signature in three parts, one per screen band, so only the changed band is redrawn.
 void ferryRegions(String* r) {
-  String view = String(fView) + "," + String(boatCard) + "|";         // another route or a boat card: every band changes
+  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + "|";         // another route or a boat card: every band changes
   if (!BOARD_NATIVE && (boatCard >= 0 || (fView >= 0 && fView != 4))) {
     long h = 0; String code = WSF_ROUTES[fView >= 0 ? fView : 4].code;
     for (int i = 0; i < nAllB; i++) if (allB[i].route == code || boatCard >= 0) h += (long)(allB[i].lat * 2e4) + (long)(allB[i].lon * 2e4) + allB[i].late * 7 + allB[i].atDock;
@@ -553,7 +553,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
 
 void render(void (*drawFn)(), bool legacy, bool forceFull) { renderBand(drawFn, legacy, forceFull, 0, 299); }
 
-String currentSig() { return managerOn ? mgrSig() : String(page) + "|" + PAGES[page].sig(); }
+String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + PAGES[page].sig(); }
 void drawNow(bool forceFull) {
 #if BOARD_NATIVE
   if (!managerOn && nativeHas(page)) { nativeDraw(page); lastDrawnPage = page; lastSignature = currentSig(); return; }
@@ -946,12 +946,93 @@ void setup() {
 extern "C" bool verifyRollbackLater() { return true; }
 
 bool pendingDraw = false; uint32_t drawAt = 0;
+// ---------- page navigation on the 5-button e-paper board (Mat, 2026-12-14) ----------
+// UP/DOWN move between pages. MENU (or OK) goes inside a page; there UP/DOWN step through its views
+// (routes, maps, days...) and OK does the page's extra action (boat cards, next hour). EXIT goes back to the
+// pages; EXIT again, or MENU twice quickly, goes home to the ferry page. Hold MENU: page manager.
+// Replaces the 1.10.0 scheme (OK = first view action, EXIT = second); the old handlers below stay for other boards.
+bool navInside = false;
+const bool NAV5 = !BOARD_NATIVE && KEY_PREV >= 0 && KEY_EXIT >= 0;
+bool pageHasInside(int p) { return p == 0 || p == 1 || p == 2 || p == 3 || p == 4 || p == 5 || p == 10; }
+String navHint() {
+  String dot = String("  ") + DOT + "  ";
+  switch (page) {
+    case 0: return boatCard >= 0 ? String("BOAT") + dot + "EXIT CLOSE" : String("ROUTE") + dot + "OK BOATS" + dot + "EXIT";
+    case 1: return String("ROUTE") + dot + "EXIT";
+    case 2: return String("VIEW") + dot + "EXIT";
+    case 3: return String("MAP") + dot + "OK HOUR" + dot + "EXIT";
+    case 4: return String("DAY") + dot + "EXIT";
+    case 5: return String("VOICE") + dot + "EXIT";
+    case 10: return String("UP MOTIVATE, DOWN DEMOTIVATE") + dot + "EXIT";
+  }
+  return "EXIT";
+}
+static void navLeave() {                                           // views that only make sense inside reset
+  if (page == 4) calSel = -1;
+  if (page == 2) fcView = 0;
+  if (page == 0) boatCard = -1;
+  navInside = false;
+}
+static void navHome() { navLeave(); page = firstPage(); fView = homeView(); radarHour = 0; quoteReveal = false; }
+static void navStep(int d) {                                       // UP = -1, DOWN = +1, inside a page
+  switch (page) {
+    case 0:
+      if (boatCard >= 0) { int list[8], n = ferryBoatsE(list, 8), at = 0; for (int i = 0; i < n; i++) if (list[i] == boatCard) at = i;
+        if (n) boatCard = list[(at + d + n) % n]; boatCardMs = millis(); }
+      else { static const int order[WSF_NROUTES] = {4, 5, 6, 7, 0, 1, 2, 3};   // home first, then south, then round from the north
+        int cur = fView < 0 ? 4 : fView, at = 0; for (int i = 0; i < WSF_NROUTES; i++) if (order[i] == cur) at = i;
+        fView = order[(at + d + WSF_NROUTES) % WSF_NROUTES]; fViewMs = millis();
+        if (fView != 4) for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) if (!tdepMs[WSF_ROUTES[fView].term[k]]) { taskDue[T_FERRY] = millis() + 300; break; } }
+      break;
+    case 1:
+      routeSel = (routeSel + d + NROUTES) % NROUTES; saveSettings();
+      if (!routeCacheLoad(routeSel)) { nSchedA = nSchedB = 0; schedOk = false; }
+      taskDue[T_FERRY] = millis() + 1500; break;
+    case 2: fcView = d > 0 ? 1 : 0; break;
+    case 3: { int k = rainZoom * 3 + (rainLayer == 1 || rainLayer == 2 ? rainLayer : 0); k = (k + d + 6) % 6; rainZoom = k / 3; rainLayer = k % 3; } break;
+    case 4: { long today = nowWall() / 86400L; calSel = constrain(calSel + d, today, today + 13); calSelMs = millis(); } break;
+    case 5: { long dn = localDayNumber(); if (dn != voiceBumpDay) { voiceBumpDay = dn; voiceBump = 0; } voiceBump += d > 0 ? 1 : 3; } break;   // 4 voices: +3 = back one
+    case 10: if (quoteSwap(d < 0 ? 1 : 0)) quoteReveal = false; break;
+  }
+}
+// Returns true when the event was used here.
+bool navEvent(int ev) {
+  if (!NAV5 || managerOn) return false;
+  static uint32_t lastMenuMs = 0;
+  uint32_t now = millis();
+  if (ev == EV_HOME) {
+    if (now - lastMenuMs < 700) { lastMenuMs = 0; navHome(); pendingDraw = true; drawAt = now; return true; }   // MENU twice: home
+    lastMenuMs = now;
+    if (!navInside && pageHasInside(page)) { navInside = true; if (page == 4) { calSel = nowWall() / 86400L; calSelMs = now; } }
+    pendingDraw = true; drawAt = now + 450;                         // wait out a second MENU press before drawing
+    return true;
+  }
+  if (ev == EV_EXIT) {
+    if (navInside && page == 0 && boatCard >= 0) boatCard = -1;   // a boat card closes first
+    else if (navInside) navLeave();
+    else navHome();
+    pendingDraw = true; drawAt = now + 60; return true;
+  }
+  if (ev == EV_OK) {
+    if (!navInside) { if (pageHasInside(page)) { navInside = true; if (page == 4) { calSel = nowWall() / 86400L; calSelMs = now; } } }
+    else if (page == 0) {                                           // boat cards, one boat per press
+      int list[8], n = ferryBoatsE(list, 8), at = -1; for (int i = 0; i < n; i++) if (list[i] == boatCard) at = i;
+      boatCard = boatCard < 0 ? (n ? list[0] : -1) : at >= 0 && at + 1 < n ? list[at + 1] : -1; boatCardMs = now;
+    }
+    else if (page == 3) radarHour = (radarHour + 1) % 4;
+    pendingDraw = true; drawAt = now + 60; return true;
+  }
+  if (navInside && (ev == EV_NEXT || ev == EV_PREV)) { navStep(ev == EV_NEXT ? 1 : -1); pendingDraw = true; drawAt = now + 120; return true; }
+  return false;
+}
+
 // Touches, button presses and redraws. Runs from loop() and also while a network request is in flight
 // (uiPump, from netGet), so a slow server never freezes the screen; nested = called from uiPump.
 void uiStep(bool nested) {
   int ev = remapEvent(pollEvent());
   if (ev == EV_SETUP && nested) ev = EV_NONE;                   // setup takes over the screen: only from the main loop
   if (ev == EV_SETUP) { managerOn = false; runSetup(""); startHomeServer(); startOTA(); drawNow(true); ev = EV_NONE; }
+  if (ev != EV_NONE && navEvent(ev)) ev = EV_NONE;                // 5-button e-paper: pages / inside a page
   if (ev != EV_NONE) {
     if (managerOn) handleManager(ev);
     else if (ev == EV_NEXT || ev == EV_PREV) {
@@ -1029,8 +1110,9 @@ void uiStep(bool nested) {
 #if !BOARD_NATIVE
   if (fView != homeView() && page == 0 && millis() - fViewMs > 300000UL && millis() - lastKeyMs > 300000UL) { fView = homeView(); pendingDraw = true; drawAt = millis(); }   // back to the home route after 5 min
 #endif
-  { static int lastPage = -1; if (page != lastPage) { lastPage = page; calSel = -1; if (!BOARD_NATIVE) fcView = 0; } }   // page views reset when leaving            // a picked day resets when leaving the calendar
-  if (calSel >= 0 && millis() - calSelMs > 120000UL) { calSel = -1; pendingDraw = true; drawAt = millis(); }   // and after 2 min
+  { static int lastPage = -1; if (page != lastPage) { lastPage = page; calSel = -1; navInside = false; if (!BOARD_NATIVE) fcView = 0; } }   // page views reset when leaving            // a picked day resets when leaving the calendar
+  if (calSel >= 0 && !navInside && millis() - calSelMs > 120000UL) { calSel = -1; pendingDraw = true; drawAt = millis(); }   // and after 2 min
+  if (navInside && millis() - lastKeyMs > 120000UL) { navLeave(); pendingDraw = true; drawAt = millis(); }   // inside a page: back out after 2 min idle
   if (pendingDraw && (int32_t)(millis() - drawAt) >= 0) { pendingDraw = false; refreshIfChanged(); }
   blPoll();                                                          // backlight: night dim, sleep, tap to wake
 }

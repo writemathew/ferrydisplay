@@ -46,8 +46,17 @@ static inline void dashLine(int x0, int y0, int x1, int y1, int on, int off) {
     display.drawLine(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, BLK);
   }
 }
+// Inside a page (MENU, 2026-12-14): the header turns black and its right side lists the keys.
+extern bool navInside; String navHint();
+static inline void udArrows(int x, int y, uint16_t c) {            // small up and down triangles, x = left edge
+  display.fillTriangle(x, y + 4, x + 6, y + 4, x + 3, y, c); display.fillTriangle(x + 9, y, x + 15, y, x + 12, y + 4, c);
+}
 static inline void hdrA(const String& left, const String& right) {
-  tx(12, 7, left, F_LAB, 'l', 1); tx(388, 7, right, F_LAB, 'r', 1); hline(12, 388, 19);
+  if (!navInside) { tx(12, 7, left, F_LAB, 'l', 1); tx(388, 7, right, F_LAB, 'r', 1); hline(12, 388, 19); return; }
+  String h = navHint(); int hw = tw(F_LAB, h, 1), ax = 388 - hw - 22;
+  display.fillRect(0, 0, 400, 20, BLK);
+  String l = left; while (l.length() > 1 && tw(F_LAB, l, 1) > ax - 22) l.remove(l.length() - 1);
+  tx(12, 7, l, F_LAB, 'l', 1, WHT); udArrows(ax, 8, WHT); tx(388, 7, h, F_LAB, 'r', 1, WHT);
 }
 static inline void ring(int cx, int cy, int r) { display.drawCircle(cx, cy, r, BLK); }
 // Degree ring placed after digits that end at x (for numbers drawn with the big fonts).
