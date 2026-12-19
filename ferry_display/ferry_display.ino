@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.11.0-beta.6"
+#define FW_VERSION "1.11.0-beta.7"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -78,7 +78,11 @@ const char VER_TAG[] = "NBVER:" FW_VERSION ";";                      // read by 
 // Update check (update_check.ino). Firmware is copied to this public repo by the Make release workflow; the code stays private.
 #define FW_PUBLIC_REPO "sounddraftworks/ferrydisplay-firmware"
 // Public half of the signing key (the private half is the FIRMWARE_SIGNING_KEY secret on GitHub). Empty = no auto-install.
-#define FW_SIGN_PUBKEY ""
+#define FW_SIGN_PUBKEY \
+  "-----BEGIN PUBLIC KEY-----\n" \
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQTmODFJvyFn/h2Wjwvu6lsIrqVWh\n" \
+  "fwqNDvAyPjAv5tTK5R5l9lJ3n0EiNot6ESc/PSi1J6HcVh2EWL+J/UjwNw==\n" \
+  "-----END PUBLIC KEY-----\n"
 uint8_t cfgUpdCh = 0;                                                // updates: 0 stable, 1 beta, 2 off (phone settings)
 bool updPromptShown();
 String updLatest, updUrl, updSha, updSig; long updSize = 0;          // what the manifest offers for this board
