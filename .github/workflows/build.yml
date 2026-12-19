@@ -62,3 +62,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: bins/*.bin
+          prerelease: ${{ contains(github.ref_name, '-') }}   # v1.11.0-beta.1 is a test build, not the latest release
