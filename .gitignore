@@ -13,3 +13,6 @@ __pycache__/
 *.bak
 outcp/
 outrl/
+
+# Family recipe book (2026-12-13): generated from tools/private/recipes, never published
+ferry_display/recipes_book.h

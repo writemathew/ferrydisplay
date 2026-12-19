@@ -88,8 +88,8 @@ const uint32_t PANEL_OFF_MS = 10000UL;      // keep the panel powered this long 
 const uint32_t NAV_SETTLE_MS = 150;         // wait this long after a page key so quick repeats collapse into one redraw (was 280)
 const uint32_t IDLE_FETCH_MS = 1500;        // background fetches wait until the buttons have been quiet this long
 const uint32_t LONG_MS = 1200;
-const int NPG = 11;
-const uint16_t DEFAULT_MASK = 0x47F;        // pages 0..6 and 10 (quote) on, older astro pages off
+const int NPG = 11 + BOARD_RECIPES;         // page 11 = Recipes on the 10.1" (2026-12-13)
+const uint16_t DEFAULT_MASK = 0x47F | (BOARD_RECIPES ? 0x800 : 0);   // pages 0..6 and 10 (quote) on, older astro pages off
 // Saved settings (phone setup page). Defaults: Winslow.
 float HOME_LAT = 47.6262, HOME_LON = -122.5212;
 String LOC_NAME = "BAINBRIDGE";
@@ -141,7 +141,10 @@ uint32_t fViewMs = 0;                                                // when the
 uint8_t cfgMapRoute = 4;                                             // ferry map's home route (phone settings, 2026-12-09)
 int homeView() { return cfgMapRoute; }
 Sailing fromSea[3], fromBbi[3]; int nSea = 0, nBbi = 0;           // Seattle-Bainbridge, 3 each (ferry map page)
-Sailing schedA[7], schedB[7]; int nSchedA = 0, nSchedB = 0;       // selected route, 7 each (sailings page)
+#ifndef SCHED_ROWS
+#define SCHED_ROWS 7                                // sailings page rows (10.1": 9)
+#endif
+Sailing schedA[SCHED_ROWS], schedB[SCHED_ROWS]; int nSchedA = 0, nSchedB = 0;       // selected route (sailings page)
 bool dataOk = false, schedOk = false;
 WeatherData wx; bool wxOk = false;
 RadarData rd; bool rdOk = false;
@@ -396,7 +399,7 @@ bool fetchTermDeps(int id) {
 // Sailings for every route are kept in memory, so switching routes on the Sailings page is instant.
 // The selected route refreshes with the ferry task (every minute, for car spaces); the others refresh in the
 // background, one route per run, about once an hour (Mat, 2026-12-07: "can be fetched at larger intervals").
-Sailing rcA[NROUTES][7], rcB[NROUTES][7]; int rnA[NROUTES], rnB[NROUTES]; uint32_t rcMs[NROUTES];   // rcMs 0 = not fetched
+Sailing rcA[NROUTES][SCHED_ROWS], rcB[NROUTES][SCHED_ROWS]; int rnA[NROUTES], rnB[NROUTES]; uint32_t rcMs[NROUTES];   // rcMs 0 = not fetched
 const uint32_t ROUTE_CACHE_MAX_MS = 3600000UL;
 void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb) {
   for (int i = 0; i < na; i++) rcA[r][i] = a[i];
@@ -426,8 +429,8 @@ bool taskRoutes() {                                            // refresh the st
 #endif
     return true;
   }
-  static Sailing ta[7], tb[7]; int na = 0, nb = 0;
-  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, 7) && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, 7);
+  static Sailing ta[SCHED_ROWS], tb[SCHED_ROWS]; int na = 0, nb = 0;
+  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, SCHED_ROWS) && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, SCHED_ROWS);
   if (ok) routeCacheStore(best, ta, na, tb, nb);
   return ok;
 }
@@ -438,12 +441,12 @@ bool taskFerry() {
   int n;
   if (ok) {
     if (routeSel == 0) {                                       // one fetch serves both pages
-      ok = fetchSailings(SEA, BBI, schedA, nSchedA, 7) && fetchSailings(BBI, SEA, schedB, nSchedB, 7);
+      ok = fetchSailings(SEA, BBI, schedA, nSchedA, SCHED_ROWS) && fetchSailings(BBI, SEA, schedB, nSchedB, SCHED_ROWS);
       if (ok) { nSea = min(3, nSchedA); nBbi = min(3, nSchedB); for (int i = 0; i < 3; i++) { fromSea[i] = schedA[i]; fromBbi[i] = schedB[i]; } }
     } else {
       ok = fetchSailings(SEA, BBI, fromSea, nSea, 3) && fetchSailings(BBI, SEA, fromBbi, nBbi, 3);
-      if (ok) ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, 7) &&
-                   fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, 7);
+      if (ok) ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, SCHED_ROWS) &&
+                   fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, SCHED_ROWS);
     }
   }
   (void)n;
@@ -527,6 +530,9 @@ const PageDef PAGES[NPG] = {
   {"Week ahead",       drawWeekPage,   weekSignature,  true},
   {"Today (detailed)", drawTodayPage,  todaySignature, true},
   {"Quote of the day", drawQuote,      quoteSig,       false},   // added 2026-12-03
+#if BOARD_RECIPES
+  {"Recipes",          drawRecipesA,   recipesSig,     false},   // 10.1" (Mat, 2026-12-13)
+#endif
 };
 
 // ---------- rendering ----------
@@ -662,7 +668,7 @@ void runTasks() {
 }
 
 // ---------- input ----------
-enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY };
+enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY, EV_RECIPE };
 int evArg = 0;                                   // EV_GOTO: page, EV_ROUTE: route, EV_HOUR: rain hour, EV_PICK: manager row (touch boards)
 bool anyKeyDown() {
   return digitalRead(KEY_HOME) == LOW || digitalRead(KEY_EXIT) == LOW || digitalRead(KEY_PREV) == LOW ||
@@ -711,6 +717,7 @@ int actionEvent(int act) {
   if (act == HA_GEAR) return EV_GEAR;
   if (act > HA_DAY0 && act <= HA_DAY0 + 31) { evArg = act - HA_DAY0; return EV_DAY; }   // calendar: tap a day
   if (act == HA_FCVIEW0 || act == HA_FCVIEW0 + 1) { evArg = act - HA_FCVIEW0; return EV_FCVIEW; }
+  if (act >= HA_REC0 && act < HA_REC0 + 64) { evArg = act; return EV_RECIPE; }   // recipes page
   if (act >= HA_ROW0 && act < HA_ROW0 + NPG) { evArg = act - HA_ROW0; return EV_PICK; }
   switch (act) {
     case HA_VOICE: return EV_OK;
@@ -977,6 +984,9 @@ void uiStep(bool nested) {
     else if (ev == EV_CARDX) { boatCard = -1; pendingDraw = true; drawAt = millis(); }
     else if (ev == EV_FCVIEW) { fcView = evArg; pendingDraw = true; drawAt = millis(); }
     else if (ev == EV_GEAR) { pendingDraw = false; enterManager(); }          // settings gear (Mat, 2026-12-08): the page manager
+#endif
+#if BOARD_RECIPES
+    else if (ev == EV_RECIPE && page == 11) { recipeAction(evArg); pendingDraw = true; drawAt = millis(); }
 #endif
     else if (ev == EV_DAY && page == 4) {                          // calendar (P4): tap a day; tap it again for "coming up"
       struct tm lt; getLocalTime(&lt, 50); long d = daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, evArg);

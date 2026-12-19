@@ -13,8 +13,14 @@ static bool inWindow(int m, int from, int to) {          // minutes of the day; 
   if (from < 0 || to < 0 || from == to) return false;
   return from < to ? (m >= from && m < to) : (m >= from || m < to);
 }
+#if BOARD_RECIPES
+extern int recView;                                       // znative_recipes.ino
+#endif
 int blTarget() {
   if (millis() < blWakeUntil) return cfgBlDay;
+#if BOARD_RECIPES
+  if (page == 11 && recView == 2) return cfgBlDay;         // cooking: no night dim or sleep (RECIPES.md)
+#endif
   time_t t = time(nullptr); if (t < 1700000000) return cfgBlDay;   // clock not set yet
   struct tm lt; localtime_r(&t, &lt);
   int m = lt.tm_hour * 60 + lt.tm_min;
