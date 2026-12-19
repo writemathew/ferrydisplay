@@ -96,7 +96,7 @@ jobs:
         env:
           FW_TOKEN: ${{ secrets.FIRMWARE_TOKEN }}
           SIGN_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
-          PUB: writemathew/ferrydisplay-firmware
+          PUB: sounddraftworks/ferrydisplay-firmware
         run: |
           if [ -z "$FW_TOKEN" ] || [ -z "$SIGN_KEY" ]; then
             echo "::warning::FIRMWARE_TOKEN or FIRMWARE_SIGNING_KEY is not set, so displays won't see this release."; exit 0
