@@ -209,7 +209,20 @@ input[type=text],input[type=password],input[type=url]{box-sizing:border-box;widt
 .row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #e2e2e2}.row span{flex:1}
 .note{font-size:13px;color:#555;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:26px;background:#111;color:#fff;font-size:16px;font-weight:600;margin-top:24px}
 .chips label{display:inline-block;margin:4px 6px 4px 0}a{color:#0b5e6b}.ok{color:#0b5e6b}.bad{color:#9b1c1c}
+.pw{position:relative;margin-top:6px}.pw input{padding-right:54px!important}
+.pw button.eye{position:absolute;right:3px;top:3px;width:44px;height:40px;margin:0;padding:0;border-radius:6px;background:none;color:#111;display:flex;align-items:center;justify-content:center}
+.pw button.eye svg{width:24px;height:24px}.pw button.eye .off{display:none}.pw.show button.eye .on{display:none}.pw.show button.eye .off{display:block}
 </style>)";
+
+// A password box with an eye button that shows or hides what's typed (Mat, 2026-12-12).
+String pwField(const char* name, const String& placeholder) {
+  return String("<div class=pw><input type=password name=") + name + " autocomplete=off autocapitalize=off spellcheck=false placeholder=\"" + htmlEsc(placeholder) + "\">"
+    "<button type=button class=eye aria-label=\"Show password\" onclick=\"var w=this.parentNode,i=w.firstChild,s=i.type=='password';"
+    "i.type=s?'text':'password';w.classList.toggle('show',s);this.setAttribute('aria-label',s?'Hide password':'Show password')\">"
+    "<svg class=on viewBox=\"0 0 24 24\" fill=none stroke=currentColor stroke-width=2><path d=\"M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\" /></svg>"
+    "<svg class=off viewBox=\"0 0 24 24\" fill=none stroke=currentColor stroke-width=2><path d=\"M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\" /><path d=\"M3 3l18 18\"/></svg>"
+    "</button></div>";
+}
 
 String pageHead(const String& right) {
   return String("<!doctype html><html lang=en><head><meta charset=utf-8><title>Next Boat</title>") + FPSTR(CSS) +
@@ -231,7 +244,7 @@ String settingsForm(bool setupMode) {
          "</span><small>" + (scanRssi[i] > -60 ? "Strong" : scanRssi[i] > -75 ? "OK" : "Weak") + "</small></label>";
   }
   h += "<label class=row><input type=radio name=ssid value=\"\"" + String(nScan == 0 ? " checked" : "") + "><span>Other: <input type=text name=ssid2 placeholder=\"Network name\" style=\"height:36px\"></span></label>";
-  h += "<label>Password<input type=password name=pass placeholder=\"" + String(cfgPass.length() ? "Leave blank to keep the saved one" : "") + "\"></label>";
+  h += "<label>Password" + pwField("pass", cfgPass.length() ? "Leave blank to keep the saved one" : "") + "</label>";
   h += "<div class=note>Only 2.4 GHz networks work. If yours is missing, check your router has 2.4 GHz turned on.</div>";
   h += "<h2>TOWN OR ZIP</h2><label><input type=text name=place value=\"" + htmlEsc(cfgPlace) + "\"></label>";
   h += "<h2>WSDOT FERRY KEY</h2><label><input type=text name=wsdot autocomplete=off placeholder=\"" + masked(cfgWsdot) + "\"></label>";
