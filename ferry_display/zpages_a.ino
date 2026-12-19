@@ -457,7 +457,7 @@ void drawTidesA() {
 // ---------- Page manager (hold MENU) ----------
 void drawPageManager() {
   hdrA("PAGES", HINT_MGR_SAVE);
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i], y = 24 + i * 20;
     bool cur = i == mgrCursor;
     if (cur && mgrGrab) display.fillRoundRect(10, y, 272, 19, 3, BLK);

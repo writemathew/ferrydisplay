@@ -90,12 +90,11 @@ void drawHoroscopeLocal() {
   String r = READINGS[v][moonSn * 12 + sn];
   const Fnt* tiers[4] = {&F_T30, &F_T20, &F_T17, &F_SERIF}; const int lhs[4] = {34, 25, 22, 17};
   String lines[10]; int n = -1, t = 0;
-  const int TOP = 134, BOT = 264, W = 376;              // text block plus the credit line, centred in this band
-  for (t = 0; t < 4; t++) { int m = wrapQuote(r, *tiers[t], W, lines, 10); if (m > 0 && m <= (t == 0 ? 3 : 10) && m * lhs[t] + 18 <= BOT - TOP) { n = m; break; } }
+  const int TOP = 134, BOT = 264, W = 376;              // text block, centred in this band (no "after ..." credit line: Mat, 2026-12-18)
+  for (t = 0; t < 4; t++) { int m = wrapQuote(r, *tiers[t], W, lines, 10); if (m > 0 && m <= (t == 0 ? 3 : 10) && m * lhs[t] <= BOT - TOP) { n = m; break; } }
   if (n < 0) { t = 3; n = max(0, wrapQuote(r, F_SERIF, W, lines, 10)); }
-  int y = TOP + (BOT - TOP - (n * lhs[t] + 18)) / 2;
+  int y = TOP + (BOT - TOP - n * lhs[t]) / 2;
   for (int i = 0; i < n; i++) { tx(12, y + (lhs[t] - tiers[t]->px) / 2, lines[i], *tiers[t]); y += lhs[t]; }
-  tx(12, y + 6, String("AFTER ") + VOICE_NAME[v], F_LAB, 'l', 1);
   // footer: moon phase and next full moon, voice hint
   hline(12, 388, 270);
   double el = rev(bodyLon(B_MOON, d) - bodyLon(B_SUN, d));

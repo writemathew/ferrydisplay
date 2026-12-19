@@ -264,7 +264,7 @@ String settingsForm(bool setupMode) {
   }
 #endif
   h += "<h2>SHOW THESE PAGES</h2>";
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i];
     h += "<label class=row><input type=checkbox name=pg" + String(pg) + (pageOn(pg) ? " checked" : "") + "><span>" + PAGES[pg].name +
          (PAGES[pg].legacy ? " <small>(older page)</small>" : "") + "</span></label>";

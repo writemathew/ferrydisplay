@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.11.0-beta.1"
+#define FW_VERSION "1.11.0-beta.2"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -132,6 +132,7 @@ int page = 0;                               // index into PAGES
 int radarHour = 0;                          // 0 = now, 1..3 = +1..+3 h
 bool quoteReveal = false;                   // quote page: author shown
 uint8_t pgOrder[NPG]; uint16_t pgMask = DEFAULT_MASK; int routeSel = 0;
+int NPG_LIVE = NPG;                          // pages listed in the page manager and on the phone (older pages retired, 2026-12-18)
 bool managerOn = false; int mgrCursor = 0; bool mgrGrab = false;
 Boat boats[4]; int nBoats = 0;
 VBoat allB[28]; int nAllB = 0;                                     // every in-service boat (all-routes map)
@@ -882,10 +883,10 @@ void leaveManager() {
   drawNow(false);                                  // leaving the manager: partial; the clean-up refresh comes when idle
 }
 void handleManager(int ev) {
-  if (ev == EV_PICK) { if (!mgrGrab) mgrCursor = constrain(evArg, 0, NPG - 1); refreshIfChanged(); return; }   // touch: tap a row
+  if (ev == EV_PICK) { if (!mgrGrab) mgrCursor = constrain(evArg, 0, NPG_LIVE - 1); refreshIfChanged(); return; }   // touch: tap a row
   int pos = mgrCursor;
   if (ev == EV_NEXT || ev == EV_PREV) {
-    int d = ev == EV_NEXT ? 1 : -1, np = (pos + d + NPG) % NPG;
+    int d = ev == EV_NEXT ? 1 : -1, np = (pos + d + NPG_LIVE) % NPG_LIVE;
     if (mgrGrab) { uint8_t tmp = pgOrder[pos]; pgOrder[pos] = pgOrder[np]; pgOrder[np] = tmp; }
     mgrCursor = np;
   } else if (ev == EV_OK && !mgrGrab) {

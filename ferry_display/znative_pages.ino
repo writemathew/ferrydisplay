@@ -1024,7 +1024,7 @@ static int qrN(const String& text, int x, int y, int maxPx) {
 static void drawManagerN() {
   header("PAGES");
   NC.vline(550, HDR_H, TAB_Y, C_RULE);
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i], y = HDR_H + 10 + i * 34; bool cur = i == mgrCursor, on = pageOn(pg);
     if (cur) { NC.rrect(14, y, 522, 31, 6, mgrGrab ? C_LATE : C_ACCENT); NC.rrect(15, y + 1, 520, 29, 5, C_SEL); }
     NC.rrect(26, y + 5, 38, 21, 10, on ? C_ACCENT : C_RULE); NC.disc(on ? 54 : 36, y + 15.5f, 7.5f, on ? C_BAR : C_FAINT);
