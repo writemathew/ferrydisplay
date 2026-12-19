@@ -53,6 +53,7 @@ jobs:
           ver=$(grep -oP '#define FW_VERSION "\K[^"]+' ferry_display/ferry_display.ino)
           cp build/${{ matrix.board }}/ferry_display.ino.bin nextboat-${{ matrix.board }}-$ver.bin
           grep -c "NBBOARD:${{ matrix.board }};" nextboat-${{ matrix.board }}-$ver.bin   # the board tag must be in the file
+          if grep -q 'NBVER:' ferry_display/ferry_display.ino; then grep -c "NBVER:$ver;" nextboat-${{ matrix.board }}-$ver.bin; fi   # and the version tag (update check, 1.11.0-beta.6 on)
       - uses: actions/upload-artifact@v6     # Node 24
         with:
           name: nextboat-${{ matrix.board }}
@@ -91,3 +92,34 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: bins/*.bin
           prerelease: ${{ steps.v.outputs.pre }}   # v1.11.0-beta.1 is a test build, not the latest release
+      - name: Publish to the public firmware repo   # read by the displays' update check (Mat, 2026-12-19: option 2)
+        env:
+          FW_TOKEN: ${{ secrets.FIRMWARE_TOKEN }}
+          SIGN_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
+          PUB: writemathew/ferrydisplay-firmware
+        run: |
+          if [ -z "$FW_TOKEN" ] || [ -z "$SIGN_KEY" ]; then
+            echo "::warning::FIRMWARE_TOKEN or FIRMWARE_SIGNING_KEY is not set, so displays won't see this release."; exit 0
+          fi
+          tag="${{ steps.v.outputs.tag }}"; ver="${tag#v}"
+          umask 077; printf '%s\n' "$SIGN_KEY" > "$RUNNER_TEMP/key.pem"
+          git clone -q "https://x-access-token:$FW_TOKEN@github.com/$PUB.git" pub
+          mkdir -p "pub/fw/$ver"; boards=""
+          for f in bins/*.bin; do
+            b=$(basename "$f" .bin); b=${b#nextboat-}; b=${b%-$ver}
+            cp "$f" "pub/fw/$ver/$b.bin"
+            sha=$(sha256sum "$f" | cut -d' ' -f1)
+            sig=$(openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" "$f" | od -An -v -tx1 | tr -d ' \n')
+            size=$(stat -c%s "$f")
+            boards="$boards${boards:+,}\"$b\":{\"url\":\"https://raw.githubusercontent.com/$PUB/main/fw/$ver/$b.bin\",\"size\":$size,\"sha256\":\"$sha\",\"sig\":\"$sig\"}"
+          done
+          rm -f "$RUNNER_TEMP/key.pem"
+          json="{\"version\":\"$ver\",\"date\":\"$(date -u +%Y-%m-%d)\",\"boards\":{$boards}}"
+          echo "$json" > pub/beta.json                                   # beta channel: every release
+          if [ "${{ steps.v.outputs.pre }}" = "false" ]; then echo "$json" > pub/stable.json; fi   # stable: releases without a dash
+          cd pub
+          keep=$(grep -oP '"version":"\K[^"]+' stable.json 2>/dev/null || true)
+          ls -1 fw | sed 's/-/~/' | sort -V | sed 's/~/-/' | grep -vxF "${keep:-none}" | head -n -6 | xargs -r -I{} git rm -rq "fw/{}"   # newest 6, plus the stable one
+          git add -A
+          git -c user.name="nextboat-release" -c user.email="actions@users.noreply.github.com" commit -qm "Firmware $ver"
+          git push -q origin HEAD:main
