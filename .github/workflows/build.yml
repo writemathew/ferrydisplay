@@ -1,5 +1,8 @@
 # Builds the firmware for every board on each push, and attaches one .bin per board to a GitHub Release
 # when a version tag (v1.2.0 ...) is pushed. If any board fails to compile, nothing is released.
+# Make release button (2026-12-18): Actions -> build -> Run workflow -> pick the branch -> Run.
+# It builds that branch, tags it v<FW_VERSION> and makes the release with the .bin files.
+# A version with a dash (1.11.0-beta.4) becomes a pre-release. It stops if that version was already released.
 # Board options and core version are starting values: check the first run's log (to verify).
 name: build
 on:
@@ -7,9 +10,12 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  release:                    # a release made on GitHub (or by its API) builds and attaches the .bin files too
+    types: [published]
+  workflow_dispatch:          # the Make release button
 
 env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true   # GitHub's Node 20 deprecation warning (2026-12-14)
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true   # kept as a backstop; every action below is now a Node 24 version (2026-12-18)
 
 jobs:
   build:
@@ -28,8 +34,11 @@ jobs:
             define: BOARD_CROWPANEL_P4_5
             fqbn: esp32:esp32:esp32p4:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=enabled
     steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/checkout@v5          # Node 24
+      - name: Install Arduino CLI          # install script instead of arduino/setup-arduino-cli@v2, which runs on Node 20
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh
+          echo "$HOME/bin" >> $GITHUB_PATH
       - name: Core and libraries
         run: |
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
@@ -43,22 +52,41 @@ jobs:
           ver=$(grep -oP '#define FW_VERSION "\K[^"]+' ferry_display/ferry_display.ino)
           cp build/${{ matrix.board }}/ferry_display.ino.bin nextboat-${{ matrix.board }}-$ver.bin
           grep -c "NBBOARD:${{ matrix.board }};" nextboat-${{ matrix.board }}-$ver.bin   # the board tag must be in the file
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6     # Node 24
         with:
           name: nextboat-${{ matrix.board }}
           path: nextboat-${{ matrix.board }}-*.bin
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7   # Node 24
         with:
           path: bins
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ver=$(ls bins | head -1 | sed -E 's/^nextboat-[a-z0-9_]+-(.*)\.bin$/\1/')
+            tag="v$ver"
+            if gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo "::error::$tag is already released. Bump FW_VERSION first."; exit 1
+            fi
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          echo "tag=$tag" >> $GITHUB_OUTPUT
+          if [[ "$tag" == *-* ]]; then echo "pre=true" >> $GITHUB_OUTPUT; else echo "pre=false" >> $GITHUB_OUTPUT; fi
+      - uses: softprops/action-gh-release@v3   # Node 24
         with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: bins/*.bin
+          prerelease: ${{ steps.v.outputs.pre }}   # v1.11.0-beta.1 is a test build, not the latest release
