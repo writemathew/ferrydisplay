@@ -76,7 +76,7 @@
 const char BOARD_TAG[] = BOARD_TAG_STR;   // read by the update page of whichever board receives this file
 const char VER_TAG[] = "NBVER:" FW_VERSION ";";                      // read by the update check: refuses anything not newer (2026-12-19)
 // Update check (update_check.ino). Firmware is copied to this public repo by the Make release workflow; the code stays private.
-#define FW_PUBLIC_REPO "writemathew/ferrydisplay-firmware"
+#define FW_PUBLIC_REPO "sounddraftworks/ferrydisplay-firmware"
 // Public half of the signing key (the private half is the FIRMWARE_SIGNING_KEY secret on GitHub). Empty = no auto-install.
 #define FW_SIGN_PUBKEY ""
 uint8_t cfgUpdCh = 0;                                                // updates: 0 stable, 1 beta, 2 off (phone settings)
