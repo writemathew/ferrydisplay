@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.11.0-beta.2"
+#define FW_VERSION "1.11.0-beta.3"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -926,7 +926,7 @@ void setup() {
   loadConfig();
   BOOT_TRACE("boot: wifi");
   page = firstPage(); fView = homeView();
-  if (cfgSsid.length() == 0) runSetup("Welcome. Scan the code with your phone camera to set up this display.");
+  if (cfgSsid.length() == 0) runSetup("Welcome. Step 1 and 2 set up this display from your phone.");
   else if (!connectWifi()) runSetup(String("Couldn't reach ") + cfgSsid + ". Fix the WiFi here, or " + HINT_WIFI_RETRY + ".");
   configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
   for (int i = 0; i < 20 && !timeOk(); i++) delay(250);

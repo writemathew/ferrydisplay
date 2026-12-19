@@ -120,13 +120,16 @@ void drawSetupScreen() {
   hdrA(String("NEXT BOAT  ") + DOT + "  SETUP", nowStr());
   drawQR(wifiQR(setupSsid, setupPass), 8, 28, 172);
   int x = 196;
-  tx(x, 34, String("1  ") + DOT + "  SCAN WITH YOUR CAMERA", F_LAB, 'l', 1);
-  tx(x, 50, fitText(String("Join ") + setupSsid, F_T17, 192), F_T17);
-  { int w = tx(x, 76, "Password", F_BODY); tx(x + w + 8, 74, setupPass, F_T14M); }
-  hline(x, 388, 102);
-  tx(x, 112, String("2  ") + DOT + "  SETUP OPENS ON ITS OWN", F_LAB, 'l', 1);
-  tx(x, 128, "If it doesn't, open a browser", F_BODY);
-  { int w = tx(x, 142, "and go to", F_BODY); tx(x + w + 6, 140, "192.168.4.1", F_T14M); }
+  // wording: Mat, 2026-12-18
+  tx(x, 30, String("1  ") + DOT + "  CONNECT YOUR PHONE", F_LAB, 'l', 1);
+  tx(x, 44, "Scan with your phone's camera", F_BODY);
+  tx(x, 56, "to connect, or join this Wi-Fi:", F_BODY);
+  tx(x, 70, fitText(setupSsid, F_T17, 192), F_T17);
+  { int w = tx(x, 92, "Password", F_BODY); tx(x + w + 8, 90, setupPass, F_T14M); }
+  hline(x, 388, 110);
+  tx(x, 118, String("2  ") + DOT + "  SETUP OPENS ON YOUR PHONE", F_LAB, 'l', 0);
+  tx(x, 132, "If it doesn't, open a browser", F_BODY);
+  { int w = tx(x, 146, "and go to", F_BODY); tx(x + w + 6, 144, "192.168.4.1", F_T14M); }
   if (setupMsg.length()) {
     hline(x, 388, 168);
     // wrap the status message over up to 4 lines
@@ -157,10 +160,13 @@ void drawDoneScreen() {
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
   (void)mark;
   String host = slugName(cfgName, true) + ".local";
-  int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 236, 30, 150);
-  tx(236 + qw / 2, 34 + qw, "SETTINGS LATER", F_LAB, 'm', 1);
-  tx(236 + qw / 2, 48 + qw, host + "  " + DOT + "  PIN " + cfgPin, F_BODY, 'm');
-  tx(236 + qw / 2, 62 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+  int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 244, 28, 132);
+  int cx = 244 + qw / 2;                                             // wording: Mat, 2026-12-18
+  tx(cx, 32 + qw, "TO CHANGE SETTINGS", F_LAB, 'm', 1);
+  tx(cx, 46 + qw, "later, scan this or go to", F_BODY, 'm');
+  tx(cx, 58 + qw, host, F_BODY, 'm');
+  tx(cx, 70 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+  tx(cx, 84 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
   hline(12, 388, 272);
   tx(12, 280, "STARTING IN 30 S", F_LAB, 'l', 1);
   tx(388, 280, BTN_OK "  GO NOW", F_LAB, 'r', 1);

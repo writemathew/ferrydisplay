@@ -470,20 +470,21 @@ void drawPageManager() {
   }
   // settings: QR straight into the phone settings page (PIN included), plus the address in text
   vline(292, 26, 256);
-  tx(343, 28, "SETTINGS", F_LAB, 'm', 1);
+  tx(343, 24, "CHANGE", F_LAB, 'm', 1); tx(343, 34, "SETTINGS", F_LAB, 'm', 1);   // wording: Mat, 2026-12-18
   if (WiFi.status() == WL_CONNECTED) {
-    int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 294, 40, 100);
-    tx(343, 44 + qw, "SCAN WITH", F_LAB, 'm', 1);
-    tx(343, 56 + qw, "YOUR PHONE", F_LAB, 'm', 1);
-    tx(343, 74 + qw, slugName(cfgName, true) + ".local", F_BODY, 'm');
-    tx(343, 88 + qw, WiFi.localIP().toString(), F_BODY, 'm');
-    tx(343, 104 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
-    if (battPct >= 0) tx(343, 124 + qw, String("BATTERY ") + battPct + "%", F_LAB, 'm', 1);
+    int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 294, 46, 96);
+    tx(343, 48 + qw, "Scan with your", F_BODY, 'm');
+    tx(343, 60 + qw, "phone's camera", F_BODY, 'm');
+    tx(343, 76 + qw, "Or type:", F_BODY, 'm');
+    tx(343, 88 + qw, fitText(slugName(cfgName, true) + ".local", F_BODY, 100), F_BODY, 'm');
+    tx(343, 100 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+    tx(343, 116 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
+    if (battPct >= 0) tx(343, 136 + qw, String("BATTERY ") + battPct + "%", F_LAB, 'm', 1);
   } else {
-    tx(340, 60, "No WiFi", F_T14, 'm');
+    tx(340, 60, "No Wi-Fi", F_T14, 'm');
   }
   tx(12, 262, mgrGrab ? HINT_MGR_GRAB : HINT_MGR, F_LAB, 'l', 1);
   hline(12, 388, 274);
-  tx(12, 281, "PHONE ON THE SAME WIFI", F_LAB, 'l', 1);
+  tx(12, 281, "PHONE MUST BE ON THE SAME WI-FI", F_LAB, 'l', 1);
   tx(388, 281, HINT_SETUP, F_LAB, 'r', 1);
 }

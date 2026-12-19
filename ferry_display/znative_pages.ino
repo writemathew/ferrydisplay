@@ -1034,16 +1034,17 @@ static void drawManagerN() {
     hit(14, y, 522, 32, HA_ROW0 + i);
   }
   const int CX = 675;
-  labelC(CX, 66, "SETTINGS ON YOUR PHONE", C_DIM, 'm');
+  labelC(CX, 66, "CHANGE SETTINGS", C_DIM, 'm');                  // wording: Mat, 2026-12-18
   if (WiFi.status() == WL_CONNECTED) {
-    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 70, 80, 140);
-    int y = 80 + qw;
-    NC.text(CX, y + 22, "Same WiFi, then scan", NF_R13, C_DIM, 'm');
-    NC.text(CX, y + 46, slugName(cfgName, true) + ".local", NF_S17, C_TEXT, 'm');
-    NC.text(CX, y + 66, WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
-    NC.text(CX, y + 98, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
-    if (battPct >= 0) NC.text(CX, y + 122, String("Battery ") + battPct + "%", NF_R13, C_DIM, 'm');
-  } else NC.text(CX, 140, "No WiFi", NF_M18, C_SOFT, 'm');
+    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 64, 78, 128);
+    int y = 78 + qw;
+    NC.text(CX, y + 20, "Scan with your phone's camera", NF_R13, C_TEXT, 'm');
+    NC.text(CX, y + 38, "Phone must be on the same Wi-Fi", NF_R13, C_DIM, 'm');
+    NC.text(CX, y + 64, String("Or type ") + slugName(cfgName, true) + ".local", NF_S17, C_TEXT, 'm');
+    NC.text(CX, y + 84, String("or ") + WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
+    NC.text(CX, y + 114, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
+    if (battPct >= 0) NC.text(CX, y + 136, String("Battery ") + battPct + "%", NF_R13, C_DIM, 'm');
+  } else NC.text(CX, 140, "No Wi-Fi", NF_M18, C_SOFT, 'm');
   NC.text(CX, 420, "Two fingers 5 s: WiFi setup", NF_R13, C_FAINT, 'm');
 }
 
@@ -1066,8 +1067,8 @@ static void drawSetupN() {
   header("SET UP THIS DISPLAY");
   NC.vline(500, HDR_H, TAB_Y, C_RULE);
   NC.text(28, 84, "Let\xE2\x80\x99s get it on your WiFi.", NF_S24, C_TEXT);
-  stepN(28, 106, "1", "Scan the code", String("Your phone joins ") + setupSsid + ", password " + setupPass + ".");
-  stepN(28, 180, "2", "The setup page opens", "If it doesn\xE2\x80\x99t, open a browser and go to 192.168.4.1.");
+  stepN(28, 106, "1", "Scan with your phone\xE2\x80\x99s camera", String("It connects your phone to the display (") + setupSsid + ", password " + setupPass + ").");   // wording: Mat, 2026-12-18
+  stepN(28, 180, "2", "Setup opens on your phone", "If it doesn\xE2\x80\x99t, open a browser and go to 192.168.4.1.");
   stepN(28, 254, "3", "Pick your home WiFi and save", "The display restarts and shows the ferries.");
   if (setupMsg.length()) { NC.rrect(28, 330, 450, 92, 8, C_CHIP); wrapLines(setupMsg, NF_R16, 44, 358, 418, 22, C_LATE2, 3); }
   int qw = qrN(wifiQR(setupSsid, setupPass), 540, 66, 230);
@@ -1089,8 +1090,10 @@ static void drawDoneN() {
   row(doneGeoOk, doneGeoOk ? String("Weather for ") + cfgPlace : String("Town not found, using the last one"));
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
   int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 560, 60, 180);
-  NC.text(560 + qw / 2, 60 + qw + 24, "SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
-  NC.text(560 + qw / 2, 60 + qw + 48, slugName(cfgName, true) + ".local  \xC2\xB7  PIN " + cfgPin, NF_S14, C_TEXT, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 24, "TO CHANGE SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
+  NC.text(560 + qw / 2, 60 + qw + 46, String("Scan this, or go to ") + slugName(cfgName, true) + ".local", NF_R13, C_TEXT, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 64, String("or ") + WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 94, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
   NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
   NC.text(20, TAB_Y + 28, "Starting in 30 s", NF_R13, C_FAINT);
   NC.rrect(574, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(684, TAB_Y + 28, "GO NOW (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
