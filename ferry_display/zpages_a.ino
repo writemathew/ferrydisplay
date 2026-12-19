@@ -47,39 +47,53 @@ void drawFerryA() {
 #endif
 
 // ---------- Sailings (route picker: OK) ----------
+// Four-ferry layout (Mat 2026-12-18, option A): per direction, the one that just left, the next one big on a black
+// card with its countdown and car spaces, then the two after. Replaces the 7-row table; rollback = git 1.11.0-beta.4.
 void drawScheduleA() {
   const RouteDef& R = ROUTES[routeSel];
   hdrA(String("SAILINGS  ") + DOT + "  " + upper(R.title), nowStr());
+  long now = nowMinutes();
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 206 : 12; Sailing* s = c ? schedB : schedA; int n = c ? nSchedB : nSchedA;
+    int x0 = c ? 206 : 12, x1 = x0 + 182; Sailing* s = c ? schedB : schedA; int n = c ? nSchedB : nSchedA;
+    const Sailing& pv = c ? prevB : prevA;
     tx(x0, 26, upper(String("To ") + (c ? R.a : R.b)), F_LAB, 'l', 1);
-    tx(x0 + 179, 26, "CARS", F_LAB, 'r', 1);
-    if (n == 0) { tx(x0 + 2, 60, schedOk ? "No more sailings today" : "Waiting for data...", F_T14); continue; }
-    bool prevPM = false;
-    for (int i = 0; i < n; i++) {
-      int y = 40 + i * 19;
-      bool pm = isPM(s[i].time);
-      String t = (i == 0 || pm != prevPM) ? hmAP(s[i].time) : hm(s[i].time);
-      prevPM = pm;
-      txb(x0 + 2, y + 13, t, i == 0 ? F_T14M : F_T14);
-      if (s[i].cancelled) { display.drawFastHLine(x0 + 2, y + 8, tw(i == 0 ? F_T14M : F_T14, t), BLK); }
-      txb(x0 + 78, y + 13, upper(fitText(s[i].vessel, F_LAB, 68)), F_LAB, 'l', 0);
-      txb(x0 + 179, y + 13, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("-") : String(s[i].cars), F_BODY, 'r');
+    if (pv.time.length()) {                                           // just left
+      int w = tx(x0, 41, String("LEFT ") + hm(pv.time), F_LAB, 'l', 1);
+      tx(x0 + w + 6, 41, upper(fitText(pv.vessel, F_LAB, x1 - x0 - w - 8)), F_LAB, 'l', 0);
     }
-    display.drawRoundRect(x0 - 4, 38, 187, 18, 2, BLK);          // next sailing
+    if (n == 0) { tx(x0 + 2, 80, schedOk ? "No more sailings" : "Waiting for data...", F_T14); continue; }
+    const Sailing& b0 = s[0];
+    display.fillRoundRect(x0 - 3, 55, x1 - x0 + 6, 96, 4, BLK);       // the next one
+    int w = tx(x0 + 4, 60, hm(b0.time), F_T40, 'l', 0, WHT);
+    tx(x0 + 10 + w, 64, isPM(b0.time) ? "PM" : "AM", F_T14M, 'l', 0, WHT);
+    if (b0.cancelled) display.fillRect(x0 + 4, 80, w, 3, WHT);
+    tx(x0 + 4, 108, upper(fitText(b0.vessel, F_LAB, 170)), F_LAB, 'l', 1, WHT);
+    int dm = now >= 0 ? (int)(minutesFromIso(b0.time) - now) : -1;
+    String sub = b0.cancelled ? String("CANCELLED") : dm < 0 ? String("") : dm == 0 ? String("Leaving now") : dm < 60 ? String("in ") + dm + " min" : String("in ") + dm / 60 + " h " + dm % 60 + " m";
+    tx(x0 + 4, 126, sub, F_T14M, 'l', 0, WHT);
+    if (!b0.cancelled) tx(x1 - 4, 128, (b0.cars < 0 ? String("-") : String(b0.cars)) + " cars", F_BODY, 'r', 0, WHT);
+    for (int i = 1; i < 3 && i < n; i++) {                            // the two after
+      int y = 158 + (i - 1) * 36;
+      String t = isPM(s[i].time) != isPM(b0.time) ? hmAP(s[i].time) : hm(s[i].time);
+      int tw2 = tx(x0, y, t, F_T30);
+      if (s[i].cancelled) display.fillRect(x0, y + 15, tw2, 3, BLK);
+      tx(x0 + max(tw2, 74) + 8, y + 11, upper(fitText(s[i].vessel, F_LAB, 64)), F_LAB, 'l', 0);
+      tx(x1, y + 10, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("-") : String(s[i].cars), F_BODY, 'r');
+    }
+    if (n == 1) tx(x0, 162, "Last one today", F_BODY);
+    else if (n == 2) tx(x0, 200, "Last one today", F_BODY);
   }
-  hline(12, 388, 180);
-  int x = 12 + tx(12, 187, "ROUTE", F_LAB, 'l', 1) + 8;
+  vline(200, 24, 228);
+  hline(12, 388, 234);
+  int x = 12 + tx(12, 242, "ROUTE", F_LAB, 'l', 1) + 8;
   for (int i = 0; i < NROUTES; i++) {
     int w = tw(F_LAB, ROUTES[i].code, 1) + 12;
-    if (i == routeSel) { display.fillRoundRect(x, 184, w, 15, 7, BLK); tx(x + w / 2, 187, ROUTES[i].code, F_LAB, 'm', 1, WHT); }
-    else tx(x + w / 2, 187, ROUTES[i].code, F_LAB, 'm', 1);
+    if (i == routeSel) { display.fillRoundRect(x, 239, w, 15, 7, BLK); tx(x + w / 2, 242, ROUTES[i].code, F_LAB, 'm', 1, WHT); }
+    else tx(x + w / 2, 242, ROUTES[i].code, F_LAB, 'm', 1);
     x += w + 3;
   }
-  hline(12, 388, 206);
-  if (!navInside) tx(12, 214, BTN_MENU "  ROUTES", F_LAB, 'l', 1);
-  tx(12, 232, R.title, F_T30);
-  tx(12, 276, "Sailings left today", F_BODY);
+  hline(12, 388, 260);
+  if (!navInside) tx(12, 270, BTN_MENU "  ROUTES", F_LAB, 'l', 1);
 }
 
 // ---------- Weather ----------

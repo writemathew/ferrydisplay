@@ -26,6 +26,7 @@ int main(){
   const char* vn[]={"Chimacum","Tacoma","Tacoma","Chimacum","Tacoma","Chimacum","Tacoma"};
   for(int i=0;i<7;i++){ schedA[i].time=tm_[i]; schedA[i].vessel=vn[i]; schedA[i].cars=i==0?42:i==1?118:-1; schedA[i].cancelled=i==3;
     schedB[i]=schedA[i]; schedB[i].cars=60+i*9; }
+  prevA.time="2026-11-30T17:15:00"; prevA.vessel="Tacoma"; prevA.cars=-1; prevB.time="2026-11-30T17:20:00"; prevB.vessel="Chimacum"; prevB.cars=-1;
   nSchedA=nSchedB=7; schedOk=dataOk=true; for(int i=0;i<3;i++){fromSea[i]=schedA[i];fromBbi[i]=schedB[i];} nSea=nBbi=3;
   wx.nowTime="2026-11-30T17:00"; wx.temp=44.6f; wx.feels=40.2f; wx.wind=9; wx.windDir=200; wx.humidity=82; wx.pressHpa=1011; wx.pressTrend=-2.1f;
   wx.code=61; wx.hi=47; wx.lo=39; wx.rainToday=0.18f; wx.nH=12;

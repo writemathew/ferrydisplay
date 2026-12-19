@@ -267,27 +267,54 @@ static void drawFerryN() {
 }
 
 // ---------- sailings ----------
+// Four-ferry layout (Mat 2026-12-18, option A): per direction, the one that just left (dim), the next one big
+// with its countdown and car spaces, then the two after. Replaces the 7-row table; rollback = git 1.11.0-beta.4.
+static String carsTxt(const Sailing& s) { return s.cancelled ? String("CXL") : s.cars < 0 ? String("\xE2\x80\x93") : String(s.cars); }
 static void drawSailingsN() {
   const RouteDef& R = ROUTES[routeSel];
   header(String("SAILINGS  \xC2\xB7  ") + upper(R.title));
-  NC.vline(400, HDR_H, 380, C_RULE);
+  NC.vline(400, HDR_H, 340, C_RULE);
+  long now = nowMinutes();
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 414 : 14; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
+    int x0 = c ? 414 : 14, x1 = x0 + 372; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
+    const Sailing& pv = c ? prevA : prevB;
     label(x0 + 10, 62, upper(String("To ") + (c ? R.b : R.a)));
-    labelC(x0 + 362, 62, "CAR SPACES", C_DIM, 'r');
-    if (n == 0) { NC.text(x0 + 10, 110, schedOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
-    bool prevPM = false;
-    for (int i = 0; i < n && i < 7; i++) {
-      int y = 70 + i * 43;
-      if (i == 0) NC.rrect(x0, y, 372, 40, 7, C_SEL);
-      bool pm = isPM(s[i].time); String t = (i == 0 || pm != prevPM) ? hmAP(s[i].time) : hm(s[i].time); prevPM = pm;
-      uint16_t tc = s[i].cancelled ? C_FAINT : C_TEXT;
-      int w = NC.text(x0 + 10, y + 29, t, i == 0 ? NF_S24 : NF_D20, tc);
-      if (s[i].cancelled) NC.fill(x0 + 10, y + 20, w, 2, C_FAINT);
-      String v = s[i].vessel; v.toUpperCase();
-      NC.text(x0 + 130, y + 26, v, NF_L12, s[i].cancelled ? C_FAINT : C_DIM, 'l', 1);
-      NC.text(x0 + 362, y + 27, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("\xE2\x80\x93") : String(s[i].cars), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
+    if (pv.time.length()) {                                        // just left
+      int w = NC.text(x0 + 10, 92, String("LEFT ") + hm(pv.time), NF_S14, C_FAINT, 'l', 1);
+      String v = pv.vessel; v.toUpperCase(); NC.text(x0 + 22 + w, 92, v, NF_L12, C_FAINT, 'l', 1);
+      long ago = now >= 0 ? now - minutesFromIso(pv.time) : -1;
+      if (ago >= 0 && ago < 180) NC.text(x1 - 10, 92, String((int)ago) + " MIN AGO", NF_L12, C_FAINT, 'r', 1);
     }
+    if (n == 0) { NC.text(x0 + 10, 150, schedOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
+    // the next one, big
+    NC.rrect(x0, 104, 372, 152, 10, C_SEL);
+    const Sailing& b0 = s[0];
+    uint16_t tc = b0.cancelled ? C_FAINT : C_TEXT;
+    int w = NC.text(x0 + 16, 196, hm(b0.time), NF_D112, tc);
+    NC.text(x0 + 24 + w, 150, isPM(b0.time) ? "PM" : "AM", NF_S24, tc);
+    if (b0.cancelled) NC.fill(x0 + 16, 160, w, 4, C_LATE);
+    String v = b0.vessel; v.toUpperCase();
+    NC.text(x0 + 18, 222, v, NF_S14, b0.cancelled ? C_FAINT : C_ACCENT, 'l', 1);
+    int dm = now >= 0 ? (int)(minutesFromIso(b0.time) - now) : -1;
+    String sub = b0.cancelled ? String("Cancelled") : dm < 0 ? String("") : dm == 0 ? String("Leaving now") : dm < 60 ? String("in ") + dm + " min" : String("in ") + dm / 60 + " h " + dm % 60 + " min";
+    NC.text(x0 + 18, 246, sub, NF_M18, b0.cancelled ? C_LATE : C_TEXT);
+    if (!b0.cancelled) {
+      int cw = NC.text(x1 - 16, 246, b0.cars < 0 ? String("\xE2\x80\x93") : String(b0.cars), NF_M18, C_TEXT, 'r');
+      NC.text(x1 - 22 - cw, 246, "CAR SPACES", NF_L12, C_DIM, 'r', 1);
+    }
+    // the two after
+    for (int i = 1; i < 3 && i < n; i++) {
+      int y = 272 + (i - 1) * 52;
+      uint16_t c2 = s[i].cancelled ? C_FAINT : C_TEXT;
+      String t = isPM(s[i].time) != isPM(b0.time) ? hmAP(s[i].time) : hm(s[i].time);
+      int tw2 = NC.text(x0 + 14, y + 34, t, NF_D40, c2);
+      if (s[i].cancelled) NC.fill(x0 + 14, y + 20, tw2, 3, C_FAINT);
+      String v2 = s[i].vessel; v2.toUpperCase();
+      NC.text(x0 + 30 + max(tw2, 96), y + 30, v2, NF_L12, C_DIM, 'l', 1);
+      NC.text(x1 - 14, y + 31, carsTxt(s[i]), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
+    }
+    if (n == 1) NC.text(x0 + 14, 306, "Last sailing today", NF_M18, C_DIM);
+    else if (n == 2) NC.text(x0 + 14, 358, "Last sailing today", NF_R16, C_FAINT);
   }
   NC.hline(0, 800, 380, C_RULE);
   int x = 20 + label(20, 412, "ROUTE") + 14;

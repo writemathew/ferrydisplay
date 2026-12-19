@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.11.0-beta.4"
+#define FW_VERSION "1.11.0-beta.5"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -155,6 +155,8 @@ uint8_t cfgMapRoute = 4;                                             // ferry ma
 int homeView() { return cfgMapRoute; }
 Sailing fromSea[3], fromBbi[3]; int nSea = 0, nBbi = 0;           // Seattle-Bainbridge, 3 each (ferry map page)
 Sailing schedA[7], schedB[7]; int nSchedA = 0, nSchedB = 0;       // selected route, 7 each (sailings page)
+Sailing prevA, prevB;                                             // the sailing that last left, each direction (time "" = none yet); four-ferry layout, Mat 2026-12-18
+Sailing lastDep;                                                  // set by fetchSailings: the latest departed sailing of that direction
 bool dataOk = false, schedOk = false;
 WeatherData wx; bool wxOk = false;
 RadarData rd; bool rdOk = false;
@@ -350,15 +352,19 @@ bool fetchVessels() {
 }
 
 // Next 'maxN' remaining sailings from 'from' to 'to' with vessel names and drive-up spaces.
+// Asks for the whole day (not only remaining) so the one that just left is known: it goes to lastDep.
 bool fetchSailings(int from, int to, Sailing* out, int& n, int maxN) {
-  String sched = httpGet("/schedule/rest/scheduletoday/" + String(from) + "/" + String(to) + "/true");
+  String sched = httpGet("/schedule/rest/scheduletoday/" + String(from) + "/" + String(to) + "/false");
   if (sched.isEmpty()) return false;
   String space = httpGet("/terminals/rest/terminalsailingspace/" + String(from));
-  n = 0;
+  n = 0; lastDep = Sailing(); lastDep.cars = -1; lastDep.cancelled = false;
+  long now = nowMinutes();
   eachBlock(sched, "SchedTime", [&](const String& b) {
+    String t = tagVal(b, "DepartingTime");
+    if (now >= 0 && minutesFromIso(t) < now) { lastDep.time = t; lastDep.vessel = tagVal(b, "VesselName"); return; }
     if (n >= maxN) return;
     Sailing& s = out[n++];
-    s.time = tagVal(b, "DepartingTime");
+    s.time = t;
     s.vessel = tagVal(b, "VesselName");
     s.cars = -1; s.cancelled = false;
   });
@@ -410,8 +416,10 @@ bool fetchTermDeps(int id) {
 // The selected route refreshes with the ferry task (every minute, for car spaces); the others refresh in the
 // background, one route per run, about once an hour (Mat, 2026-12-07: "can be fetched at larger intervals").
 Sailing rcA[NROUTES][7], rcB[NROUTES][7]; int rnA[NROUTES], rnB[NROUTES]; uint32_t rcMs[NROUTES];   // rcMs 0 = not fetched
+Sailing rcPA[NROUTES], rcPB[NROUTES];                                                               // the last departed, each direction
 const uint32_t ROUTE_CACHE_MAX_MS = 3600000UL;
-void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb) {
+void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb, const Sailing& pa, const Sailing& pb) {
+  rcPA[r] = pa; rcPB[r] = pb;
   for (int i = 0; i < na; i++) rcA[r][i] = a[i];
   for (int i = 0; i < nb; i++) rcB[r][i] = b[i];
   rnA[r] = na; rnB[r] = nb; rcMs[r] = millis() | 1;
@@ -419,9 +427,9 @@ void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb) {
 bool routeCacheLoad(int r) {                                   // fills the Sailings page from the cache, dropping departed boats
   if (!rcMs[r]) return false;
   long now = nowMinutes();
-  nSchedA = nSchedB = 0;
-  for (int i = 0; i < rnA[r]; i++) if (now < 0 || minutesFromIso(rcA[r][i].time) >= now) schedA[nSchedA++] = rcA[r][i];
-  for (int i = 0; i < rnB[r]; i++) if (now < 0 || minutesFromIso(rcB[r][i].time) >= now) schedB[nSchedB++] = rcB[r][i];
+  nSchedA = nSchedB = 0; prevA = rcPA[r]; prevB = rcPB[r];
+  for (int i = 0; i < rnA[r]; i++) { if (now < 0 || minutesFromIso(rcA[r][i].time) >= now) schedA[nSchedA++] = rcA[r][i]; else if (!rcA[r][i].cancelled) prevA = rcA[r][i]; }
+  for (int i = 0; i < rnB[r]; i++) { if (now < 0 || minutesFromIso(rcB[r][i].time) >= now) schedB[nSchedB++] = rcB[r][i]; else if (!rcB[r][i].cancelled) prevB = rcB[r][i]; }
   schedOk = true; return true;
 }
 bool taskRoutes() {                                            // refresh the stalest other route
@@ -439,9 +447,10 @@ bool taskRoutes() {                                            // refresh the st
 #endif
     return true;
   }
-  static Sailing ta[7], tb[7]; int na = 0, nb = 0;
-  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, 7) && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, 7);
-  if (ok) routeCacheStore(best, ta, na, tb, nb);
+  static Sailing ta[7], tb[7], pa, pb; int na = 0, nb = 0;
+  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, 7); pa = lastDep;
+  ok = ok && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, 7); pb = lastDep;
+  if (ok) routeCacheStore(best, ta, na, tb, nb, pa, pb);
   return ok;
 }
 
@@ -451,18 +460,19 @@ bool taskFerry() {
   int n;
   if (ok) {
     if (routeSel == 0) {                                       // one fetch serves both pages
-      ok = fetchSailings(SEA, BBI, schedA, nSchedA, 7) && fetchSailings(BBI, SEA, schedB, nSchedB, 7);
+      ok = fetchSailings(SEA, BBI, schedA, nSchedA, 7); if (ok) prevA = lastDep;
+      ok = ok && fetchSailings(BBI, SEA, schedB, nSchedB, 7); if (ok) prevB = lastDep;
       if (ok) { nSea = min(3, nSchedA); nBbi = min(3, nSchedB); for (int i = 0; i < 3; i++) { fromSea[i] = schedA[i]; fromBbi[i] = schedB[i]; } }
     } else {
       ok = fetchSailings(SEA, BBI, fromSea, nSea, 3) && fetchSailings(BBI, SEA, fromBbi, nBbi, 3);
-      if (ok) ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, 7) &&
-                   fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, 7);
+      if (ok) { ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, 7); if (ok) prevA = lastDep; }
+      if (ok) { ok = fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, 7); if (ok) prevB = lastDep; }
     }
   }
   (void)n;
   if (ok && fView >= 0 && fView != 4 && page == 0)              // a route view is open: its terminals' departures, fresh (all boards since 2026-12-09)
     for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) { int id = WSF_ROUTES[fView].term[k]; if (!tdepMs[id] || millis() - tdepMs[id] > 50000UL) fetchTermDeps(id); }
-  if (ok) routeCacheStore(routeSel, schedA, nSchedA, schedB, nSchedB);
+  if (ok) routeCacheStore(routeSel, schedA, nSchedA, schedB, nSchedB, prevA, prevB);
   dataOk = ok; schedOk = ok || schedOk;
   return ok;
 }
@@ -502,7 +512,7 @@ String ferrySigA() {
   return s;
 }
 String schedSigA() {
-  String s = clockSig(5) + String(routeSel) + String(schedOk ? 1 : 0);
+  String s = clockSig(BOARD_NATIVE ? 1 : 2) + String(routeSel) + String(schedOk ? 1 : 0) + prevA.time + prevB.time;   // countdown on the NOW card
   for (int i = 0; i < nSchedA; i++) s += schedA[i].time + String(schedA[i].cars) + (schedA[i].cancelled ? "x" : "");
   for (int i = 0; i < nSchedB; i++) s += schedB[i].time + String(schedB[i].cars) + (schedB[i].cancelled ? "x" : "");
   return s;
