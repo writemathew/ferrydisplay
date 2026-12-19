@@ -24,13 +24,32 @@ static String dateStr() { struct tm lt; if (!getLocalTime(&lt, 50)) return ""; c
 static String hm12(int mins) { mins = ((mins % 1440) + 1440) % 1440; int h = mins / 60, m = mins % 60; char b[12]; snprintf(b, sizeof b, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM"); return b; }
 static String hm12t(time_t t) { struct tm lt; localtime_r(&t, &lt); return hm12(lt.tm_hour * 60 + lt.tm_min); }
 
+// Wi-Fi icon about 22 x 17, x = left edge, y = top; crossed out when down (2026-12-18)
+static void wifiIconN(float x, float y, bool up, uint16_t c) {
+  float cx = x + 11, cy = y + 16;
+  for (int k = 0; k < 3; k++) { float r = 5 + k * 5.5f; float px = 0, py = 0;
+    for (int a = -48; a <= 48; a += 6) { float t = a * 0.01745f, qx = cx + sinf(t) * r, qy = cy - cosf(t) * r; if (a > -48) NC.line(px, py, qx, qy, 2.0f, c); px = qx; py = qy; } }
+  NC.disc(cx, cy - 1, 2.2f, c);
+  if (!up) NC.line(x, y, x + 22, y + 18, 2.4f, c);
+}
+static void drawWifiWarnN() {                                      // over any page; tap anywhere to dismiss
+  int x = 190, y = 130, w = 420, h = 178;
+  NC.rrect(x - 2, y - 2, w + 4, h + 4, 14, C_LATE); NC.rrect(x, y, w, h, 12, C_CHIP);
+  wifiIconN(x + 26, y + 26, false, C_LATE);
+  NC.text(x + 62, y + 44, "Wi-Fi is down", NF_S24, C_TEXT);
+  struct tm lt; localtime_r((time_t*)&wifiLostAt, &lt);
+  NC.text(x + 26, y + 84, wifiEverUp && wifiLostAt ? String("Showing what it had at ") + hm12(lt.tm_hour * 60 + lt.tm_min) + "." : String("No data yet: it hasn\xE2\x80\x99t connected."), NF_R16, C_SOFT);
+  NC.text(x + 26, y + 108, "It reconnects by itself, and this goes away when it\xE2\x80\x99s back.", NF_R13, C_DIM);
+  NC.text(x + w - 22, y + h - 20, "TAP TO DISMISS", NF_L12, C_DIM, 'r', 1);
+}
 static void header(const String& left) {
   const bool withDate = true;
   NC.fill(0, 0, 800, HDR_H, C_BG); NC.hline(0, 800, HDR_H - 1, C_RULE);
   NC.text(20, 26, left, NF_S14, C_TEXT, 'l', 2);
   String t = nowStr();
   int w = NC.text(780, 26, t, NF_S14, C_TEXT, 'r', 1);
-  if (withDate) NC.text(780 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1);
+  int dw = withDate ? NC.text(780 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1) : 0;
+  if (!noWifiIcon) wifiIconN(780 - w - 8 - dw - 32, 12, wifiUpUI, wifiUpUI ? C_DIM : C_LATE);
 }
 static const char* TAB_NAME[NPG] = {"FERRY", "SAILINGS", "FORECAST", "WEATHER",   // Mat 2026-12-08: Weather -> Forecast, Rain -> Weather (map + layers)
                                       "CALENDAR", "TODAY", "TIDES", "SKY", "WEEK", "DETAIL", "QUOTE"};
@@ -1063,8 +1082,42 @@ static void bottomBar(const char* left, const String& right) {
   NC.rrect(6, TAB_Y + 5, 220, 36, 18, C_CHIP); NC.text(116, TAB_Y + 28, left, NF_L12, C_TEXT, 'm', 1);
   NC.text(786, TAB_Y + 28, right, NF_R13, C_FAINT, 'r');
 }
+
+// ---------- splash and welcome (mockups, 2026-12-18) ----------
+static void ferryIconN(float cx, float cy, float s, uint16_t c) {
+  float L = 150 * s, H = 20 * s, x0 = cx - L / 2;
+  float hx[4] = {x0, x0 + L, x0 + L - 12 * s, x0 + 12 * s}, hy[4] = {cy, cy, cy + H, cy + H};
+  NC.poly(hx, hy, 4, c);
+  NC.rrect(x0 + 18 * s, cy - 14 * s, L - 36 * s, 15 * s, 2 * s, c);
+  NC.rrect(x0 + 32 * s, cy - 28 * s, L - 64 * s, 15 * s, 2 * s, c);
+  for (int i = 0; i < 7; i++) NC.rrect(x0 + 38 * s + i * 11 * s, cy - 24 * s, 6 * s, 5 * s, 1, C_BG);
+  NC.rrect(cx - 14 * s, cy - 40 * s, 28 * s, 13 * s, 2 * s, c);
+  NC.rrect(cx - 3 * s, cy - 52 * s, 6 * s, 13 * s, 1, c);
+  for (int k = 0; k < 3; k++) for (float x = x0 - 24; x < x0 + L + 24; x += 2)
+    NC.line(x, cy + H + 9 * s + k * 8 * s + 3 * sinf((x + k * 9) * 0.09f), x + 2, cy + H + 9 * s + k * 8 * s + 3 * sinf((x + 2 + k * 9) * 0.09f), 2.0f, k ? C_EDGE : C_RAIN);
+}
+static void drawSplashN() {
+  NC.clear(C_BG);
+  ferryIconN(400, 200, 1.6f, C_ACCENT);
+  NC.text(400, 320, "Next Boat", NF_D40, C_TEXT, 'm');
+  NC.text(400, 360, "FERRIES  \xC2\xB7  WEATHER  \xC2\xB7  YOUR DAY", NF_L12, C_DIM, 'm', 2);
+  NC.text(400, 452, String("Version ") + FW_VERSION, NF_R13, C_FAINT, 'm');
+}
+static void drawWelcomeN() {
+  header("WELCOME  \xC2\xB7  STEP 1 OF 3");
+  NC.text(28, 104, "Hello.", NF_D40, C_TEXT);
+  NC.text(28, 138, "This device shows the next ferry, the weather", NF_M18, C_SOFT);
+  NC.text(28, 162, "and your day at a glance.", NF_M18, C_SOFT);
+  ferryIconN(640, 112, 0.9f, C_ACCENT);
+  NC.hline(28, 772, 192, C_RULE);
+  labelC(28, 214, "SETUP TAKES ABOUT 3 MINUTES. YOU\xE2\x80\x99LL NEED:", C_DIM, 'l');
+  const char* need[3] = {"Your phone", "Your Wi-Fi password (2.4 GHz Wi-Fi)", "A free WSDOT ferry key \xE2\x80\x94 the setup page links to it"};
+  for (int i = 0; i < 3; i++) { NC.disc(40, 250 + i * 44 - 6, 5, C_ACCENT); NC.text(58, 250 + i * 44, need[i], NF_M18, C_TEXT); }
+  bottomBar("LATER (LEFT HALF)", "");
+  NC.rrect(574, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(684, TAB_Y + 28, "START (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
+}
 static void drawSetupN() {
-  header("SET UP THIS DISPLAY");
+  header("SET UP THIS DISPLAY  \xC2\xB7  STEP 2 OF 3");
   NC.vline(500, HDR_H, TAB_Y, C_RULE);
   NC.text(28, 84, "Let\xE2\x80\x99s get it on your WiFi.", NF_S24, C_TEXT);
   stepN(28, 106, "1", "Scan with your phone\xE2\x80\x99s camera", String("It connects your phone to the display (") + setupSsid + ", password " + setupPass + ").");   // wording: Mat, 2026-12-18
@@ -1077,7 +1130,7 @@ static void drawSetupN() {
 }
 static void drawDoneN() {
   String nm = cfgName; nm.toUpperCase();
-  header(nm + "  \xC2\xB7  CONNECTED");
+  header(nm + "  \xC2\xB7  CONNECTED  \xC2\xB7  STEP 3 OF 3");
   NC.text(28, 96, "All set.", NF_D40, C_TEXT);
   int y = 150;
   auto row = [&](bool ok, const String& s) {
@@ -1110,6 +1163,8 @@ bool nativeRender(void (*fn)()) {
   void (*body)() = nullptr; bool tabs = false, mgr = false;
   if (fn == drawPageManager) { body = drawManagerN; mgr = true; }
   else if (fn == drawSetupScreen) body = drawSetupN;
+  else if (fn == drawSplashA) body = drawSplashN;
+  else if (fn == drawWelcomeA) body = drawWelcomeN;
   else if (fn == drawDoneScreen) body = drawDoneN;
   else if (fn == drawUpdateScreen) body = drawUpdateN;
   else if (fn == drawRadarA) { body = drawRainN; tabs = true; }
@@ -1417,6 +1472,7 @@ void nativeDraw(int pg) {
   }
   NC.noClip(); tabBar();
   if (pg == 0 && boatCard >= 0 && boatCard < NVESSELS) drawBoatCard(boatCard);
+  if (wifiWarnOn) drawWifiWarnN();
   nativePush();
 }
 #endif

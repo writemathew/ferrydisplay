@@ -48,11 +48,20 @@ static inline void dashLine(int x0, int y0, int x1, int y1, int on, int off) {
 }
 // Inside a page (MENU, 2026-12-14): the header turns black and its right side lists the keys.
 extern bool navInside; String navHint();
+extern bool wifiUpUI; extern bool noWifiIcon;   // no icon on the welcome and setup screens
+// Wi-Fi icon 15 x 11, x = left edge, y = top; crossed out when down (2026-12-18)
+static inline void wifiIconA(int x, int y, bool up, uint16_t c) {
+  int cx = x + 7, cy = y + 10;
+  for (int r = 3; r <= 10; r += 3.5f)
+    for (int a = -50; a <= 50; a += 4) { float t = a * 0.01745f; display.drawPixel(cx + lroundf(sinf(t) * r), cy - lroundf(cosf(t) * r), c); }
+  display.fillRect(cx - 1, cy - 1, 3, 2, c);
+  if (!up) { display.drawLine(x, y, x + 14, y + 11, c); display.drawLine(x + 1, y, x + 15, y + 11, c); }
+}
 static inline void udArrows(int x, int y, uint16_t c) {            // small up and down triangles, x = left edge
   display.fillTriangle(x, y + 4, x + 6, y + 4, x + 3, y, c); display.fillTriangle(x + 9, y, x + 15, y, x + 12, y + 4, c);
 }
 static inline void hdrA(const String& left, const String& right) {
-  if (!navInside) { tx(12, 7, left, F_LAB, 'l', 1); tx(388, 7, right, F_LAB, 'r', 1); hline(12, 388, 19); return; }
+  if (!navInside) { tx(12, 7, left, F_LAB, 'l', 1); int rw = tx(388, 7, right, F_LAB, 'r', 1); if (!noWifiIcon) wifiIconA(388 - rw - 22, 5, wifiUpUI, BLK); hline(12, 388, 19); return; }
   String h = navHint(); int hw = tw(F_LAB, h, 1), ax = 388 - hw - 22;
   display.fillRect(0, 0, 400, 20, BLK);
   String l = left; while (l.length() > 1 && tw(F_LAB, l, 1) > ax - 22) l.remove(l.length() - 1);

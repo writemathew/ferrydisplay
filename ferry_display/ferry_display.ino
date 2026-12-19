@@ -139,6 +139,18 @@ VBoat allB[28]; int nAllB = 0;                                     // every in-s
 TDep tdep[23][6]; int ntdep[23]; uint32_t tdepMs[23];               // next departures per terminal id (0 = not fetched)
 int fView = 4;                                                       // ferry page view: -1 all routes, else WSF_ROUTES index (4 = Bainbridge)
 uint32_t fViewMs = 0;                                                // when the route view was last changed
+// Wi-Fi status for every page (Mat, 2026-12-18): an icon in the header, crossed out when Wi-Fi is down, and a warning
+// that pops up when it drops, goes away by itself when it's back, or is dismissed with a key / a tap.
+bool wifiUpUI = true;                                                // what the icon shows
+bool wifiWarnOn = false;                                             // the warning is showing
+uint32_t wifiLostAt = 0;                                             // wall-clock time Wi-Fi was lost, for the warning
+bool wifiWarnDismissed = false;                                      // dismissed for this outage
+extern bool inSetup;
+bool noWifiIcon = false;                                             // welcome / setup / connected screens: no Wi-Fi icon
+bool wifiEverUp = false;                                             // connected at least once since start
+const uint32_t WIFI_WARN_MS = 60000UL;                               // warning after 1 min without Wi-Fi (Mat, 2026-12-18)
+const uint32_t WIFI_RETRY_MS = 20000UL;                              // background reconnect attempt every 20 s
+const uint32_t SPLASH_MAX_MS = 15000UL;                              // splash: until connected, at most 15 s (Mat, 2026-12-18)
 uint8_t cfgMapRoute = 4;                                             // ferry map's home route (phone settings, 2026-12-09)
 int homeView() { return cfgMapRoute; }
 Sailing fromSea[3], fromBbi[3]; int nSea = 0, nBbi = 0;           // Seattle-Bainbridge, 3 each (ferry map page)
@@ -462,7 +474,7 @@ String clockSig(int gran) {
 }
 // Ferry page signature in three parts, one per screen band, so only the changed band is redrawn.
 void ferryRegions(String* r) {
-  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + "|";         // another route or a boat card: every band changes
+  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W" : "") + "|";         // another route or a boat card: every band changes
   if (!BOARD_NATIVE && (boatCard >= 0 || (fView >= 0 && fView != 4))) {
     long h = 0; String code = WSF_ROUTES[fView >= 0 ? fView : 4].code;
     for (int i = 0; i < nAllB; i++) if (allB[i].route == code || boatCard >= 0) h += (long)(allB[i].lat * 2e4) + (long)(allB[i].lon * 2e4) + allB[i].late * 7 + allB[i].atDock;
@@ -544,7 +556,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
   if (full) display.setFullWindow(); else display.setPartialWindow(0, y0, 400, y1 - y0 + 1);
   uint32_t t0 = millis();
   display.firstPage();
-  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); } while (display.nextPage());
+  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); if (wifiWarnOn && !managerOn) drawWifiWarnA(); } while (display.nextPage());
   panelOn = true; lastRenderMs = millis();         // powered off later by maintainPanel(), so quick page changes skip the power-up
   if (full) { partialCount = 0; lastFullMs = millis(); firstDraw = false; }
   else if (y0 == 0 && y1 == 299) partialCount++;   // small band updates (clock, boats) barely ghost: they don't count
@@ -554,7 +566,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
 
 void render(void (*drawFn)(), bool legacy, bool forceFull) { renderBand(drawFn, legacy, forceFull, 0, 299); }
 
-String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + PAGES[page].sig(); }
+String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W|" : "|") + PAGES[page].sig(); }
 void drawNow(bool forceFull) {
 #if BOARD_NATIVE
   if (!managerOn && nativeHas(page)) { nativeDraw(page); lastDrawnPage = page; lastSignature = currentSig(); return; }
@@ -591,13 +603,14 @@ void maintainPanel() {
 void refreshIfChanged() { if (currentSig() != lastSignature) drawNow(false); }
 
 // ---------- network ----------
-bool connectWifi() {
+bool connectWifi() { return connectWifiWait(30000); }
+bool connectWifiWait(uint32_t ms) {
   if (WiFi.status() == WL_CONNECTED) return true;
   if (cfgSsid.length() == 0) return false;
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(slugName(cfgName, true).c_str());
   WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());
-  for (int i = 0; i < 60 && WiFi.status() != WL_CONNECTED; i++) { delay(500); }
+  for (uint32_t t0 = millis(); millis() - t0 < ms && WiFi.status() != WL_CONNECTED; ) delay(100);
   if (WiFi.status() == WL_CONNECTED) Serial.println(String("WiFi OK: ") + WiFi.localIP().toString());
   else Serial.println("WiFi FAILED");
   return WiFi.status() == WL_CONNECTED;
@@ -623,7 +636,7 @@ uint32_t taskEvery[NTASKS] = {60000UL, 600000UL, 3600000UL, 900000UL, 3600000UL,
 uint32_t taskDue[NTASKS] = {0, 0, 0, 0, 0, 0};
 int hsDay = -1;
 bool runTask(int t) {
-  if (WiFi.status() != WL_CONNECTED) { connectWifi(); if (WiFi.status() != WL_CONNECTED) return false; }
+  if (WiFi.status() != WL_CONNECTED) return false;               // no waiting: wifiMonitor() reconnects in the background (2026-12-18)
   switch (t) {
     case T_FERRY: return taskFerry();
     case T_ROUTES: return taskRoutes();
@@ -926,16 +939,21 @@ void setup() {
   loadConfig();
   BOOT_TRACE("boot: wifi");
   page = firstPage(); fView = homeView();
-  if (cfgSsid.length() == 0) runSetup("Welcome. Step 1 and 2 set up this display from your phone.");
-  else if (!connectWifi()) runSetup(String("Couldn't reach ") + cfgSsid + ". Fix the WiFi here, or " + HINT_WIFI_RETRY + ".");
+  // Splash while it connects (at most 15 s), then the pages, with or without Wi-Fi (Mat, 2026-12-18).
+  // No Wi-Fi saved: the welcome screen, then setup; "Later" goes to the pages and setup stays one hold away.
+  uint32_t splashMs = millis();
+  render(drawSplashA, false, true);
+  if (cfgSsid.length() == 0) { if (runWelcome()) runSetup(""); }
+  else connectWifiWait(SPLASH_MAX_MS - min(SPLASH_MAX_MS, millis() - splashMs));
+  wifiUpUI = WiFi.status() == WL_CONNECTED; wifiEverUp = wifiUpUI;
   configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
-  for (int i = 0; i < 20 && !timeOk(); i++) delay(250);
+  for (int i = 0; i < 20 && wifiUpUI && !timeOk(); i++) delay(250);
   BOOT_TRACE("boot: servers");
   startHomeServer();
   startOTA();
   taskDue[T_FERRY] = millis() + taskEvery[T_FERRY]; taskDue[T_WEATHER] = taskDue[T_TIDES] = taskDue[T_CAL] = taskDue[T_HORO] = 0;
   BOOT_TRACE("boot: first ferry fetch");
-  bool ok = runTask(T_FERRY);                       // ferry data first, then draw; the rest loads in the background
+  bool ok = wifiUpUI && runTask(T_FERRY);           // ferry data first, then draw; the rest loads in the background
   if (!ok) taskDue[T_FERRY] = millis() + 30000UL;
   if (WiFi.status() == WL_CONNECTED) esp_ota_mark_app_valid_cancel_rollback();   // new firmware reached WiFi: keep it
   BOOT_TRACE("boot: first draw");
@@ -1040,6 +1058,7 @@ void uiStep(bool nested) {
   int ev = remapEvent(pollEvent());
   if (ev == EV_SETUP && nested) ev = EV_NONE;                   // setup takes over the screen: only from the main loop
   if (ev == EV_SETUP) { managerOn = false; runSetup(""); startHomeServer(); startOTA(); drawNow(true); ev = EV_NONE; }
+  if (ev != EV_NONE && wifiWarnOn && !managerOn) { wifiWarnOn = false; wifiWarnDismissed = true; pendingDraw = true; drawAt = millis(); ev = EV_NONE; }   // any key / tap closes the Wi-Fi warning
   if (ev != EV_NONE && navEvent(ev)) ev = EV_NONE;                // 5-button e-paper: pages / inside a page
   if (ev != EV_NONE) {
     if (managerOn) handleManager(ev);
@@ -1129,7 +1148,37 @@ void uiStep(bool nested) {
 bool inPump = false;
 void uiPump() { if (inPump) return; inPump = true; uiStep(true); inPump = false; }
 
+// Wi-Fi in the background (Mat, 2026-12-18): retry every 20 s without blocking; the header icon is crossed out after
+// 5 s down; the warning pops up after 1 min and goes away by itself when Wi-Fi is back.
+void wifiMonitor() {
+  static uint32_t downSince = 0, lastTry = 0;
+  static bool wasUp = WiFi.status() == WL_CONNECTED;
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up) {
+    if (!wasUp) {                                                 // back: servers, clock, and fresh data now
+      Serial.println("WiFi back: " + WiFi.localIP().toString());
+      startHomeServer(); startOTA(); configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
+      for (int i = 0; i < NTASKS; i++) taskDue[i] = millis() + i * 1500UL;
+      if (!wifiEverUp) esp_ota_mark_app_valid_cancel_rollback();
+      wifiEverUp = true;
+    }
+    downSince = 0; wifiWarnDismissed = false;
+    if (!wifiUpUI || wifiWarnOn) { wifiUpUI = true; wifiWarnOn = false; pendingDraw = true; drawAt = millis(); }
+  } else {
+    if (!downSince) { downSince = millis(); wifiLostAt = timeOk() ? (uint32_t)nowWall() : 0; }
+    if (wifiUpUI && millis() - downSince > 5000) { wifiUpUI = false; pendingDraw = true; drawAt = millis(); }
+    if (!wifiWarnOn && !wifiWarnDismissed && cfgSsid.length() && millis() - downSince > WIFI_WARN_MS && !inSetup) { wifiWarnOn = true; pendingDraw = true; drawAt = millis(); }
+    if (cfgSsid.length() && millis() - lastTry > WIFI_RETRY_MS) {
+      lastTry = millis();
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());             // returns at once; the connection comes in the background
+    }
+  }
+  wasUp = up;
+}
+
 void loop() {
+  wifiMonitor();
   serviceServer();
   ArduinoOTA.handle();
   uiStep(false);

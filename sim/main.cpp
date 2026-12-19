@@ -81,6 +81,8 @@ int main(){
       for(int i=0;i<7;i++){ fView=rv[i]; shot(rn[i],drawFerryB); }
       fView=4; boatCard=0; shot("e_card_tacoma",drawFerryB); boatCard=20; shot("e_card_tillikum",drawFerryB); boatCard=-1;
       cfgDark=0; fView=3; shot("e_route_edking_light",drawFerryB); fView=4; cfgDark=1;
+      noWifiIcon=true; shot("w_splash",drawSplashA); shot("w_welcome",drawWelcomeA); noWifiIcon=false;
+      wifiUpUI=false; wifiLostAt=sim_now-900; shot("w_wifi_off",drawWeatherA); shot("w_wifi_warn",[](){ drawFerryB(); drawWifiWarnA(); }); wifiUpUI=true;
       const char* mn[6]={"e_map_rain","e_map_temp","e_map_wind","e_map_rain_wide","e_map_temp_wide","e_map_wind_wide"};
       for(int k=0;k<6;k++){ rainZoom=k/3; rainLayer=k%3; shot(mn[k],drawRadarA); } rainZoom=0; rainLayer=0;
       // inside a page (2026-12-14): black header with the keys
@@ -140,14 +142,17 @@ int main(){
     page=3; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_rain_wide.ppm"); rainZoom=0;
     for(int L=1;L<5;L++){ rainLayer=L; nativeDraw(3); display.savePPM((String(OUT_PREFIX "n_layer")+L+".ppm").c_str()); } rainLayer=0;
     managerOn=true; mgrCursor=2; render(drawPageManager,false,true); display.savePPM(OUT_PREFIX "n_mgr.ppm"); managerOn=false; page=0;
-    setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; inSetup=true; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup.ppm");
+    setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; inSetup=true; noWifiIcon=true; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup.ppm");
     setupMsg="Couldn't join Gilmore House. Check the password, then save again on your phone."; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup_err.ppm");
-    doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm"); inSetup=false; cfgIcal=""; }
+    doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm");
+    render(drawSplashA,false,true); display.savePPM(OUT_PREFIX "n_splash.ppm");
+    inSetup=false; wifiUpUI=false; wifiLostAt=sim_now-900; page=2; nativeDraw(2); display.savePPM(OUT_PREFIX "n_wifi_off.ppm");
+    wifiWarnOn=true; page=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_wifi_warn.ppm"); wifiWarnOn=false; wifiUpUI=true; inSetup=true; render(drawWelcomeA,false,true); display.savePPM(OUT_PREFIX "n_welcome.ppm"); inSetup=false; cfgIcal=""; }
 #endif
   cfgDark=0; shot("1b_ferry_light",drawFerryB); cfgDark=1;
-  setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; shot("9_setup",drawSetupScreen);
+  setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; noWifiIcon=true; shot("9_setup",drawSetupScreen);
   setupMsg="Couldn't join Gilmore House. Check the password, then save again on your phone."; shot("9b_setup_err",drawSetupScreen);
-  doneKeyOk=true; doneGeoOk=true; shot("9c_done",drawDoneScreen);
+  doneKeyOk=true; doneGeoOk=true; shot("9c_done",drawDoneScreen); noWifiIcon=false;
   scanWifi(); inSetup=true; FILE*f=fopen(OUT_PREFIX "setup_page.html","w"); fputs(settingsForm(true).c_str(),f); fclose(f);
   inSetup=false; f=fopen(OUT_PREFIX "settings_page.html","w"); fputs(settingsForm(false).c_str(),f); fclose(f);
   // save handler test

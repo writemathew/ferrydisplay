@@ -115,9 +115,59 @@ String wifiQR(const String& ssid, const String& pass) {   // WIFI:...; format; e
   return String("WIFI:T:WPA;S:") + esc(ssid) + ";P:" + esc(pass) + ";;";
 }
 
+
+// ---------- splash and welcome (mockups, Mat 2026-12-18: a fast splash, then a setup walkthrough) ----------
+// A ferry seen side-on, s = scale (1 = 150 px long), in colour c on background bg.
+void ferryIconA(int cx, int cy, float s, uint16_t c, uint16_t bg) {
+  int L = 150 * s, H = 20 * s, x0 = cx - L / 2, y0 = cy;
+  display.fillTriangle(x0, y0, x0 + L, y0, x0 + L - 12 * s, y0 + H, c);          // hull, raked at both ends
+  display.fillTriangle(x0, y0, x0 + 12 * s, y0 + H, x0 + L - 12 * s, y0 + H, c);
+  display.fillRect(x0 + 18 * s, y0 - 14 * s, L - 36 * s, 14 * s, c);             // car deck
+  display.fillRect(x0 + 32 * s, y0 - 28 * s, L - 64 * s, 14 * s, c);             // passenger deck
+  for (int i = 0; i < 7; i++) display.fillRect(x0 + 38 * s + i * 11 * s, y0 - 24 * s, 6 * s, 5 * s, bg);   // windows
+  display.fillRect(cx - 14 * s, y0 - 40 * s, 28 * s, 12 * s, c);                  // wheelhouse
+  display.fillRect(cx - 3 * s, y0 - 52 * s, 6 * s, 12 * s, c);                    // stack
+  for (int k = 0; k < 3; k++)                                                      // water
+    for (int x = x0 - 20; x < x0 + L + 20; x++) display.drawPixel(x, y0 + H + 8 * s + k * 7 * s + 2.5f * sinf((x + k * 9) * 0.12f), c);
+}
+// The Wi-Fi warning, drawn over whatever page is showing (2026-12-18)
+void drawWifiWarnA() {
+  int x = 60, y = 88, w = 280, h = 116;
+  display.fillRect(x - 3, y - 3, w + 6, h + 6, WHT);
+  display.drawRect(x, y, w, h, BLK); display.drawRect(x + 1, y + 1, w - 2, h - 2, BLK); display.drawRect(x + 2, y + 2, w - 4, h - 4, BLK);
+  wifiIconA(x + 16, y + 17, false, BLK);
+  tx(x + 42, y + 12, "Wi-Fi is down", F_T20);
+  struct tm lt; localtime_r((time_t*)&wifiLostAt, &lt); int h12 = lt.tm_hour % 12 ? lt.tm_hour % 12 : 12;
+  char tb[24]; snprintf(tb, sizeof tb, "%d:%02d %s", h12, lt.tm_min, lt.tm_hour < 12 ? "AM" : "PM");
+  tx(x + 16, y + 46, wifiEverUp && wifiLostAt ? String("Showing what it had at ") + tb + "." : String("No data yet: it hasn't connected."), F_BODY);
+  tx(x + 16, y + 60, "It reconnects by itself, and this", F_BODY);
+  tx(x + 16, y + 74, "goes away when it's back.", F_BODY);
+  tx(x + w - 14, y + h - 18, "ANY BUTTON  DISMISS", F_LAB, 'r', 1);
+}
+void drawSplashA() {
+  ferryIconA(200, 118, 1.0f, BLK, WHT);
+  tx(200, 172, "Next Boat", F_T30, 'm');
+  tx(200, 212, String("FERRIES  ") + DOT + "  WEATHER  " + DOT + "  YOUR DAY", F_LAB, 'm', 1);
+  tx(200, 280, String("VERSION ") + FW_VERSION, F_LAB, 'm', 1);
+}
+void drawWelcomeA() {
+  hdrA(String("NEXT BOAT  ") + DOT + "  WELCOME", "STEP 1 OF 3");
+  tx(12, 30, "Hello.", F_T30);
+  ferryIconA(320, 66, 0.45f, BLK, WHT);
+  tx(12, 76, "This device shows the next ferry,", F_T14);
+  tx(12, 94, "the weather and your day at a glance.", F_T14);
+  hline(12, 388, 122);
+  tx(12, 132, "SETUP TAKES ABOUT 3 MINUTES. YOU'LL NEED:", F_LAB, 'l', 1);
+  const char* need[3] = {"Your phone", "Your Wi-Fi password (2.4 GHz Wi-Fi)", "A free WSDOT ferry key (setup links to it)"};
+  for (int i = 0; i < 3; i++) { display.fillRect(16, 156 + i * 24, 6, 6, BLK); tx(30, 150 + i * 24, need[i], F_T14); }
+  hline(12, 388, 272);
+  tx(12, 280, BTN_BACK "  LATER", F_LAB, 'l', 1);
+  tx(388, 280, BTN_OK "  START", F_LAB, 'r', 1);
+}
+
 // ---------- display screens ----------
 void drawSetupScreen() {
-  hdrA(String("NEXT BOAT  ") + DOT + "  SETUP", nowStr());
+  hdrA(String("NEXT BOAT  ") + DOT + "  SETUP", "STEP 2 OF 3");
   drawQR(wifiQR(setupSsid, setupPass), 8, 28, 172);
   int x = 196;
   // wording: Mat, 2026-12-18
@@ -149,7 +199,7 @@ void drawSetupScreen() {
 bool doneKeyOk = false, doneGeoOk = false;
 void drawDoneScreen() {
   String nm = cfgName; nm.toUpperCase();
-  hdrA(nm + "  " + DOT + "  CONNECTED", nowStr());
+  hdrA(nm + "  " + DOT + "  CONNECTED", "STEP 3 OF 3");
   tx(14, 40, "All set.", F_T30);
   const char* mark[2] = {"-", "OK"};
   int y = 92;
@@ -159,6 +209,10 @@ void drawDoneScreen() {
   row(doneGeoOk, doneGeoOk ? String("Weather for ") + cfgPlace : String("Town not found, using last"));
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
   (void)mark;
+  if (KEY_PREV >= 0) {                                               // the buttons, once (Mat, 2026-12-18)
+    hline(14, 220, 196); tx(14, 204, "THE BUTTONS", F_LAB, 'l', 1);
+    tx(14, 218, "UP / DOWN   change page", F_BODY); tx(14, 232, BTN_MENU "   go into a page", F_BODY); tx(14, 246, BTN_BACK "   back out, then home", F_BODY);
+  }
   String host = slugName(cfgName, true) + ".local";
   int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 244, 28, 132);
   int cx = 244 + qw / 2;                                             // wording: Mat, 2026-12-18
@@ -471,8 +525,22 @@ String makeApPass() {
   return String(words[esp_random() % 8]) + "-" + String(1000 + esp_random() % 9000);
 }
 // Runs until setup succeeds (restarts), EXIT is pressed (returns false) or 15 minutes pass (restarts).
+// First start, no Wi-Fi saved: the welcome screen. OK / right half = start setup, EXIT / left half = later (the pages,
+// without Wi-Fi). Returns true to start setup. (Mat, 2026-12-18)
+bool runWelcome() {
+  noWifiIcon = true;
+  render(drawWelcomeA, false, true);
+  uint32_t t0 = millis();
+  while (millis() - t0 < SETUP_TIMEOUT_MS) {
+    if (okPressed()) { delay(30); while (okPressed()) delay(5); noWifiIcon = false; return true; }
+    if (cancelPressed()) { delay(30); while (cancelPressed()) delay(5); noWifiIcon = false; return false; }
+    delay(10);
+  }
+  return false;
+}
+
 bool runSetup(const String& reason) {
-  inSetup = true; setupMsg = reason;
+  inSetup = true; setupMsg = reason; noWifiIcon = true;
   WiFi.disconnect(true); delay(100);
   WiFi.mode(WIFI_AP_STA);
   scanWifi();
@@ -489,8 +557,10 @@ bool runSetup(const String& reason) {
     if (cancelPressed()) {
       delay(30); while (cancelPressed()) delay(5);
       dns.stop(); WiFi.softAPdisconnect(true); inSetup = false;
-      if (cfgSsid.length()) { WiFi.mode(WIFI_STA); connectWifi(); return false; }
-      t0 = millis(); continue;                       // nothing to fall back to: stay in setup
+      WiFi.mode(WIFI_STA);
+      noWifiIcon = false;
+      if (cfgSsid.length()) connectWifiWait(10000);  // the rest happens in the background (wifiMonitor)
+      return false;                                  // no Wi-Fi saved yet: the pages, without Wi-Fi (Mat, 2026-12-18)
     }
     if (pendingJoin) {
       pendingJoin = false;
