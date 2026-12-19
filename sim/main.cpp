@@ -84,6 +84,9 @@ int main(){
       cfgDark=0; fView=3; shot("e_route_edking_light",drawFerryB); fView=4; cfgDark=1;
       noWifiIcon=true; shot("w_splash",drawSplashA); shot("w_welcome",drawWelcomeA); noWifiIcon=false;
       wifiUpUI=false; wifiLostAt=sim_now-900; shot("w_wifi_off",drawWeatherA); shot("w_wifi_warn",[](){ drawFerryB(); drawWifiWarnA(); }); wifiUpUI=true;
+      updAvail=true; updLatest="1.12.0"; shot("w_update",[](){ drawFerryB(); drawUpdPromptA(); }); updAvail=false;
+      { const char* t[][2]={{"1.12.0","1.11.0-beta.5"},{"1.11.0","1.11.0-beta.5"},{"1.11.0-beta.10","1.11.0-beta.9"},{"1.11.0-beta.5","1.11.0"},{"1.11.0","1.11.0"},{"1.9.2","1.10.0"},{"2.0.0-rc.1","2.0.0-beta.3"}};
+        for (auto& x: t) printf("verCmp %s %s = %d\n", x[0], x[1], verCmp(x[0], x[1])); }
       const char* mn[6]={"e_map_rain","e_map_temp","e_map_wind","e_map_rain_wide","e_map_temp_wide","e_map_wind_wide"};
       for(int k=0;k<6;k++){ rainZoom=k/3; rainLayer=k%3; shot(mn[k],drawRadarA); } rainZoom=0; rainLayer=0;
       // inside a page (2026-12-14): black header with the keys
@@ -148,7 +151,8 @@ int main(){
     doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm");
     render(drawSplashA,false,true); display.savePPM(OUT_PREFIX "n_splash.ppm");
     inSetup=false; wifiUpUI=false; wifiLostAt=sim_now-900; page=2; nativeDraw(2); display.savePPM(OUT_PREFIX "n_wifi_off.ppm");
-    wifiWarnOn=true; page=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_wifi_warn.ppm"); wifiWarnOn=false; wifiUpUI=true; inSetup=true; render(drawWelcomeA,false,true); display.savePPM(OUT_PREFIX "n_welcome.ppm"); inSetup=false; cfgIcal=""; }
+    wifiWarnOn=true; page=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_wifi_warn.ppm"); wifiWarnOn=false;
+    updAvail=true; updLatest="1.12.0"; nativeDraw(0); display.savePPM(OUT_PREFIX "n_update.ppm"); updAvail=false; wifiUpUI=true; inSetup=true; render(drawWelcomeA,false,true); display.savePPM(OUT_PREFIX "n_welcome.ppm"); inSetup=false; cfgIcal=""; }
 #endif
   cfgDark=0; shot("1b_ferry_light",drawFerryB); cfgDark=1;
   setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; noWifiIcon=true; shot("9_setup",drawSetupScreen);

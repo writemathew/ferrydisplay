@@ -40,6 +40,7 @@ void loadConfig() {
   cfgPin   = p.getString("pin", "");
   cfgNudges = p.getUChar("nudges", 1);
   cfgMapRoute = constrain((int)p.getUChar("maproute", 4), 0, WSF_NROUTES - 1);
+  cfgUpdCh = constrain((int)p.getUChar("updch", 0), 0, 2);
   cfgBday  = p.getString("bday", "");
   cfgBtime = p.getString("btime", "");
   cfgSign  = p.getUChar("sign", 3);
@@ -59,7 +60,7 @@ void saveConfig() {
   p.putString("place", cfgPlace); p.putString("wsdot", cfgWsdot); p.putString("ical", cfgIcal); p.putString("astro", cfgAstro);
   p.putFloat("lat", HOME_LAT); p.putFloat("lon", HOME_LON); p.putUChar("dark", cfgDark);
   p.putString("bday", cfgBday); p.putString("btime", cfgBtime); p.putUChar("sign", cfgSign); p.putUChar("voice", cfgVoice);
-  p.putUChar("nudges", cfgNudges); p.putUChar("maproute", cfgMapRoute); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
+  p.putUChar("nudges", cfgNudges); p.putUChar("maproute", cfgMapRoute); p.putUChar("updch", cfgUpdCh); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
   p.putUChar("blwake", cfgBlWake); p.putUChar("blsleep", cfgBlSleep);
   p.putString("blfrom", cfgBlFrom); p.putString("blto", cfgBlTo); p.putString("slfrom", cfgSlFrom); p.putString("slto", cfgSlTo);
   p.end();
@@ -350,10 +351,18 @@ String settingsForm(bool setupMode) {
   h += "<label>Map opens on<select name=maproute>";                 // the ferry map's home route (2026-12-09)
   for (int i = 0; i < WSF_NROUTES; i++) h += "<option value=" + String(i) + (i == cfgMapRoute ? " selected" : "") + ">" + WSF_ROUTES[i].title + "</option>";
   h += "</select></label><div class=note>On the display, " BTN_OK " steps through the other routes.</div>";
+  if (!setupMode) {                                                  // update check (2026-12-19)
+    const char* chs[] = {"Stable releases", "Test builds too (beta)", "Off"};
+    h += "<h2>UPDATES</h2><label>Look for new firmware<select name=updch>";
+    for (int i = 0; i < 3; i++) h += "<option value=" + String(i) + (i == cfgUpdCh ? " selected" : "") + ">" + chs[i] + "</option>";
+    h += "</select></label><div class=note>Once a day. When there's a new version, the display asks before installing.</div>";
+  }
   h += "<button>" + String(setupMode ? "Save and connect" : "Save") + "</button></form>";
   if (!setupMode) {
-    h += "<h2 id=fw>FIRMWARE</h2><div class=note>Version " FW_VERSION ". Download the newest <b>.bin</b> from the project's GitHub Releases page, then upload it here. "
-         "If the new version fails to start, the display goes back to this one by itself.</div>"
+    h += "<h2 id=fw>FIRMWARE</h2><div class=note>Version " FW_VERSION ". Update check: " + htmlEsc(updStatus) + ".</div>"
+         "<form method=post action=/updcheck><input type=hidden name=pin value=" + cfgPin + "><button>Check now</button></form>";
+    if (updAvail) h += "<form method=post action=/updinstall><input type=hidden name=pin value=" + cfgPin + "><button>Install " + htmlEsc(updLatest) + "</button></form>";
+    h += "<div class=note>Or upload a <b>.bin</b> by hand. If a new version fails to start, the display goes back to this one by itself.</div>"
          "<form method=post action=\"/update?pin=" + cfgPin + "\" enctype=multipart/form-data><label><input type=file name=fw accept=.bin></label>"
          "<button>Upload and install</button></form>"
          "<h2>RESET</h2><form method=post action=/reset><input type=hidden name=pin value=" + cfgPin + ">"
@@ -406,6 +415,7 @@ void handleSave() {
   uint16_t mask = 0;
   for (int i = 0; i < NPG; i++) if (server.hasArg("pg" + String(i))) mask |= 1 << i;
   if (mask) pgMask = mask;
+  if (server.hasArg("updch")) { uint8_t c = constrain((int)server.arg("updch").toInt(), 0, 2); if (c != cfgUpdCh) { cfgUpdCh = c; updAvail = false; updCheckReq = true; } }
   if (server.hasArg("maproute")) { cfgMapRoute = constrain((int)server.arg("maproute").toInt(), 0, WSF_NROUTES - 1); fView = cfgMapRoute; }
   if (server.hasArg("route")) routeSel = constrain((int)server.arg("route").toInt(), 0, NROUTES - 1);
   if (server.hasArg("dark")) cfgDark = server.arg("dark").toInt() ? 1 : 0;
@@ -481,6 +491,13 @@ void handleUpdateDone() {
   delay(800);
   if (ok) ESP.restart(); else drawNow(true);
 }
+void handleUpdCheck() {
+  if (!pinOk()) { sendPinPage(""); return; }
+  bool install = server.uri() == "/updinstall";
+  if (install) updInstallReq = true; else updCheckReq = true;
+  server.send(200, "text/html", pageHead(htmlEsc(cfgName)) + (install ? String("<h1>Installing</h1><p>The display downloads the update, checks it, then restarts. Keep it plugged in.</p>")
+                                                                     : String("<meta http-equiv=refresh content=\"8;url=/#fw\"><h1>Checking</h1><p>Back to settings in a few seconds.</p>")) + "</main></body></html>");
+}
 void captiveRedirect() {
   server.sendHeader("Location", "http://192.168.4.1/", true);
   server.send(302, "text/plain", "");
@@ -492,6 +509,7 @@ void startServer() {
   server.on("/save", HTTP_POST, handleSave);
   server.on("/reset", HTTP_POST, handleReset);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  server.on("/updcheck", HTTP_POST, handleUpdCheck); server.on("/updinstall", HTTP_POST, handleUpdCheck);
   // phones probe these to detect a sign-in page; answering with a redirect makes the setup page pop up
   server.on("/generate_204", captiveRedirect); server.on("/hotspot-detect.html", captiveRedirect);
   server.on("/connecttest.txt", captiveRedirect); server.on("/ncsi.txt", captiveRedirect);

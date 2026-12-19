@@ -42,6 +42,19 @@ static void drawWifiWarnN() {                                      // over any p
   NC.text(x + 26, y + 108, "It reconnects by itself, and this goes away when it\xE2\x80\x99s back.", NF_R13, C_DIM);
   NC.text(x + w - 22, y + h - 20, "TAP TO DISMISS", NF_L12, C_DIM, 'r', 1);
 }
+static void drawUpdPromptN() {                                     // over any page: Install / Later
+  int x = 190, y = 116, w = 420, h = 222;
+  hit(0, 0, 800, 480, HA_UPDGO + 1);                                 // anywhere else = later
+  NC.rrect(x - 2, y - 2, w + 4, h + 4, 14, C_ACCENT); NC.rrect(x, y, w, h, 12, C_CHIP);
+  NC.text(x + 26, y + 44, "Update available", NF_S24, C_TEXT);
+  NC.text(x + 26, y + 78, String("Version ") + updLatest, NF_M18, C_ACCENT);
+  NC.text(x + 26, y + 104, String("This display has ") + FW_VERSION + ".", NF_R13, C_DIM);
+  NC.text(x + 26, y + 122, "Keep it plugged in. Settings stay.", NF_R13, C_DIM);
+  NC.rrect(x + 26, y + 146, 170, 48, 24, C_ACCENT); NC.text(x + 111, y + 177, "Install", NF_S17, C_BG, 'm');
+  NC.rrectLine(x + w - 196, y + 146, 170, 48, 24, C_RULE, C_CHIP); NC.text(x + w - 111, y + 177, "Later", NF_S17, C_TEXT, 'm');
+  hit(x + 26, y + 146, 170, 48, HA_UPDGO);
+  hit(x + w - 196, y + 146, 170, 48, HA_UPDGO + 1);
+}
 static void header(const String& left) {
   const bool withDate = true;
   NC.fill(0, 0, 800, HDR_H, C_BG); NC.hline(0, 800, HDR_H - 1, C_RULE);
@@ -1500,6 +1513,7 @@ void nativeDraw(int pg) {
   NC.noClip(); tabBar();
   if (pg == 0 && boatCard >= 0 && boatCard < NVESSELS) drawBoatCard(boatCard);
   if (wifiWarnOn) drawWifiWarnN();
+  else if (updPromptShown()) drawUpdPromptN();
   nativePush();
 }
 #endif

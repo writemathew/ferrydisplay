@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.11.0-beta.5"
+#define FW_VERSION "1.11.0-beta.6"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -74,6 +74,20 @@
 #include "native_ui.h"
 #endif
 const char BOARD_TAG[] = BOARD_TAG_STR;   // read by the update page of whichever board receives this file
+const char VER_TAG[] = "NBVER:" FW_VERSION ";";                      // read by the update check: refuses anything not newer (2026-12-19)
+// Update check (update_check.ino). Firmware is copied to this public repo by the Make release workflow; the code stays private.
+#define FW_PUBLIC_REPO "writemathew/ferrydisplay-firmware"
+// Public half of the signing key (the private half is the FIRMWARE_SIGNING_KEY secret on GitHub). Empty = no auto-install.
+#define FW_SIGN_PUBKEY ""
+uint8_t cfgUpdCh = 0;                                                // updates: 0 stable, 1 beta, 2 off (phone settings)
+bool updPromptShown();
+String updLatest, updUrl, updSha, updSig; long updSize = 0;          // what the manifest offers for this board
+bool updAvail = false;
+String updSnoozed;                                                   // "Later" on this version: no more prompts for it until restart
+String updStatus = "Not checked yet";                                // shown on the phone page
+uint32_t updNextCheck = 180000UL;                                     // first check 3 min after start, then daily
+bool updCheckReq = false, updInstallReq = false;                     // from the phone page
+
 float indoorC = NAN, indoorRH = NAN; int battPct = -1;   // board extras (extras.ino)
 inline bool keyDown(int pin) { return pin >= 0 && digitalRead(pin) == LOW; }
 #include "style_a.h"
@@ -484,7 +498,7 @@ String clockSig(int gran) {
 }
 // Ferry page signature in three parts, one per screen band, so only the changed band is redrawn.
 void ferryRegions(String* r) {
-  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W" : "") + "|";         // another route or a boat card: every band changes
+  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W" : "") + (updPromptShown() ? "U" : "") + "|";         // another route or a boat card: every band changes
   if (!BOARD_NATIVE && (boatCard >= 0 || (fView >= 0 && fView != 4))) {
     long h = 0; String code = WSF_ROUTES[fView >= 0 ? fView : 4].code;
     for (int i = 0; i < nAllB; i++) if (allB[i].route == code || boatCard >= 0) h += (long)(allB[i].lat * 2e4) + (long)(allB[i].lon * 2e4) + allB[i].late * 7 + allB[i].atDock;
@@ -566,7 +580,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
   if (full) display.setFullWindow(); else display.setPartialWindow(0, y0, 400, y1 - y0 + 1);
   uint32_t t0 = millis();
   display.firstPage();
-  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); if (wifiWarnOn && !managerOn) drawWifiWarnA(); } while (display.nextPage());
+  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); if (wifiWarnOn && !managerOn) drawWifiWarnA(); else if (updPromptShown()) drawUpdPromptA(); } while (display.nextPage());
   panelOn = true; lastRenderMs = millis();         // powered off later by maintainPanel(), so quick page changes skip the power-up
   if (full) { partialCount = 0; lastFullMs = millis(); firstDraw = false; }
   else if (y0 == 0 && y1 == 299) partialCount++;   // small band updates (clock, boats) barely ghost: they don't count
@@ -576,7 +590,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
 
 void render(void (*drawFn)(), bool legacy, bool forceFull) { renderBand(drawFn, legacy, forceFull, 0, 299); }
 
-String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W|" : "|") + PAGES[page].sig(); }
+String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W|" : "|") + (updPromptShown() ? "U|" : "") + PAGES[page].sig(); }
 void drawNow(bool forceFull) {
 #if BOARD_NATIVE
   if (!managerOn && nativeHas(page)) { nativeDraw(page); lastDrawnPage = page; lastSignature = currentSig(); return; }
@@ -686,7 +700,7 @@ void runTasks() {
 }
 
 // ---------- input ----------
-enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY };
+enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY, EV_UPDGO };
 int evArg = 0;                                   // EV_GOTO: page, EV_ROUTE: route, EV_HOUR: rain hour, EV_PICK: manager row (touch boards)
 bool anyKeyDown() {
   return digitalRead(KEY_HOME) == LOW || digitalRead(KEY_EXIT) == LOW || digitalRead(KEY_PREV) == LOW ||
@@ -726,6 +740,8 @@ int actionEvent(int act) {
   if (act >= HA_TAB0 && act < HA_TAB0 + NPG) { evArg = act - HA_TAB0; return EV_GOTO; }
   if (act >= HA_ROUTE0 && act < HA_ROUTE0 + NROUTES) { evArg = act - HA_ROUTE0; return EV_ROUTE; }
   if (act == HA_ALLROUTES) { evArg = -1; return EV_FVIEW; }
+  if (act == HA_UPDGO) return EV_UPDGO;
+  if (act == HA_UPDGO + 1) return EV_EXIT;                          // update prompt: Later
   if (act >= HA_FROUTE0 && act < HA_FROUTE0 + WSF_NROUTES) { evArg = act - HA_FROUTE0; return EV_FVIEW; }
   if (act >= HA_HOUR0 && act < HA_HOUR0 + 4) { evArg = act - HA_HOUR0; return EV_HOUR; }
   if (act == HA_RZOOM0 || act == HA_RZOOM0 + 1) { evArg = act - HA_RZOOM0; return EV_RZOOM; }
@@ -927,7 +943,7 @@ void handleManager(int ev) {
 void setup() {
   Serial.begin(115200);
   delay(BOARD_EPAPER ? 500 : 3000);                 // LCD boards: time to open the serial monitor
-  Serial.printf("household display start: %s (%s), firmware %s\n", BOARD_NAME, BOARD_TAG, FW_VERSION);
+  Serial.printf("household display start: %s (%s %s), firmware %s\n", BOARD_NAME, BOARD_TAG, VER_TAG, FW_VERSION);
   const int keys[] = {KEY_HOME, KEY_EXIT, KEY_PREV, KEY_NEXT, KEY_OK};
   for (int k : keys) if (k >= 0) pinMode(k, INPUT_PULLUP);
   BOOT_TRACE("boot: buttons");
@@ -1068,6 +1084,7 @@ void uiStep(bool nested) {
   int ev = remapEvent(pollEvent());
   if (ev == EV_SETUP && nested) ev = EV_NONE;                   // setup takes over the screen: only from the main loop
   if (ev == EV_SETUP) { managerOn = false; runSetup(""); startHomeServer(); startOTA(); drawNow(true); ev = EV_NONE; }
+  if (ev != EV_NONE && ev != EV_SETUP && updPromptShown()) { if (!nested) updPromptKey(ev); ev = EV_NONE; }   // update prompt: OK / Install, else later
   if (ev != EV_NONE && wifiWarnOn && !managerOn) { wifiWarnOn = false; wifiWarnDismissed = true; pendingDraw = true; drawAt = millis(); ev = EV_NONE; }   // any key / tap closes the Wi-Fi warning
   if (ev != EV_NONE && navEvent(ev)) ev = EV_NONE;                // 5-button e-paper: pages / inside a page
   if (ev != EV_NONE) {
@@ -1193,6 +1210,7 @@ void loop() {
   ArduinoOTA.handle();
   uiStep(false);
   if (!managerOn) runTasks();
+  if (!managerOn) updTick();
   if (extrasPoll(false) && !pendingDraw) refreshIfChanged();      // indoor sensor / battery changed
   if (!pendingDraw) maintainPanel();
   delay(15);
