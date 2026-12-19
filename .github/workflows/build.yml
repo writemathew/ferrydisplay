@@ -23,6 +23,9 @@ jobs:
     strategy:
       fail-fast: false        # each board reports its own result (2026-12-14); a release still needs all of them
       matrix:
+        # rlcd42 dropped 2026-12-13 (Mat): unit was a dud. Code kept; restore these three lines to bring it back:
+        #   - board: rlcd42 / define: BOARD_RLCD42 /
+        #     fqbn: esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=default
         include:
           - board: crowpanel42
             define: BOARD_CROWPANEL42
@@ -30,9 +33,6 @@ jobs:
           - board: p4_5
             define: BOARD_CROWPANEL_P4_5
             fqbn: esp32:esp32:esp32p4:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=enabled
-          - board: rlcd42
-            define: BOARD_RLCD42
-            fqbn: esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=default
     steps:
       - uses: actions/checkout@v5          # Node 24
       - name: Install Arduino CLI          # install script instead of arduino/setup-arduino-cli@v2, which runs on Node 20
