@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@v5          # Node 24
       - name: Install Arduino CLI          # install script instead of arduino/setup-arduino-cli@v2, which runs on Node 20
         run: |
+          mkdir -p $HOME/bin
           curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh
           echo "$HOME/bin" >> $GITHUB_PATH
       - name: Core and libraries
