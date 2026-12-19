@@ -159,7 +159,7 @@ void drawFerryB() {
     for (int k = 0; k < 2; k++) { int j = k ? ROUTE_N - 1 : 0; int x = lroundf(routeX(j)), y = lroundf(routeY(j));
       if (k) eReserve(x + 27, y - 6, x + 33 + tw(F_LAB, "BAINBRIDGE", 1), y + 8); else eReserve(x - 13 - tw(F_LAB, "SEATTLE", 1), y + 4, x - 7, y + 18); }
     eReserve(334, 36, 388, 90);                                   // compass
-    eReserve(9, 204, 9 + tw(F_LAB, String(BTN_OK "  NEXT ROUTE   ") + DOT + "   " + BTN_BACK "  BOATS", 1) + 6, 216);   // hint chip
+    if (ferryHintText().length()) eReserve(9, 204, 9 + tw(F_LAB, ferryHintText(), 1) + 6, 216);   // hint chip
     int seen = 0;
     for (int i = 0; i < nBoats; i++) {
       float py0 = projY(boats[i].lat) + FB_DY; if (py0 < 26 || py0 > 218) continue;

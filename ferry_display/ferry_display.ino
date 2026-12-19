@@ -66,7 +66,7 @@
 #include "native_fonts.h"   // types only; the font data is linked only by boards that use it
 #include "fonts_a.h"
 
-#define FW_VERSION "1.10.1"
+#define FW_VERSION "1.11.0-beta.7"
 
 // ---------- board: pins, screen, buttons, extras (see board.h) ----------
 #include "board_impl.h"
@@ -74,6 +74,24 @@
 #include "native_ui.h"
 #endif
 const char BOARD_TAG[] = BOARD_TAG_STR;   // read by the update page of whichever board receives this file
+const char VER_TAG[] = "NBVER:" FW_VERSION ";";                      // read by the update check: refuses anything not newer (2026-12-19)
+// Update check (update_check.ino). Firmware is copied to this public repo by the Make release workflow; the code stays private.
+#define FW_PUBLIC_REPO "sounddraftworks/ferrydisplay-firmware"
+// Public half of the signing key (the private half is the FIRMWARE_SIGNING_KEY secret on GitHub). Empty = no auto-install.
+#define FW_SIGN_PUBKEY \
+  "-----BEGIN PUBLIC KEY-----\n" \
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQTmODFJvyFn/h2Wjwvu6lsIrqVWh\n" \
+  "fwqNDvAyPjAv5tTK5R5l9lJ3n0EiNot6ESc/PSi1J6HcVh2EWL+J/UjwNw==\n" \
+  "-----END PUBLIC KEY-----\n"
+uint8_t cfgUpdCh = 0;                                                // updates: 0 stable, 1 beta, 2 off (phone settings)
+bool updPromptShown();
+String updLatest, updUrl, updSha, updSig; long updSize = 0;          // what the manifest offers for this board
+bool updAvail = false;
+String updSnoozed;                                                   // "Later" on this version: no more prompts for it until restart
+String updStatus = "Not checked yet";                                // shown on the phone page
+uint32_t updNextCheck = 180000UL;                                     // first check 3 min after start, then daily
+bool updCheckReq = false, updInstallReq = false;                     // from the phone page
+
 float indoorC = NAN, indoorRH = NAN; int battPct = -1;   // board extras (extras.ino)
 inline bool keyDown(int pin) { return pin >= 0 && digitalRead(pin) == LOW; }
 #include "style_a.h"
@@ -132,16 +150,31 @@ int page = 0;                               // index into PAGES
 int radarHour = 0;                          // 0 = now, 1..3 = +1..+3 h
 bool quoteReveal = false;                   // quote page: author shown
 uint8_t pgOrder[NPG]; uint16_t pgMask = DEFAULT_MASK; int routeSel = 0;
+int NPG_LIVE = NPG;                          // pages listed in the page manager and on the phone (older pages retired, 2026-12-18)
 bool managerOn = false; int mgrCursor = 0; bool mgrGrab = false;
 Boat boats[4]; int nBoats = 0;
 VBoat allB[28]; int nAllB = 0;                                     // every in-service boat (all-routes map)
 TDep tdep[23][6]; int ntdep[23]; uint32_t tdepMs[23];               // next departures per terminal id (0 = not fetched)
 int fView = 4;                                                       // ferry page view: -1 all routes, else WSF_ROUTES index (4 = Bainbridge)
 uint32_t fViewMs = 0;                                                // when the route view was last changed
+// Wi-Fi status for every page (Mat, 2026-12-18): an icon in the header, crossed out when Wi-Fi is down, and a warning
+// that pops up when it drops, goes away by itself when it's back, or is dismissed with a key / a tap.
+bool wifiUpUI = true;                                                // what the icon shows
+bool wifiWarnOn = false;                                             // the warning is showing
+uint32_t wifiLostAt = 0;                                             // wall-clock time Wi-Fi was lost, for the warning
+bool wifiWarnDismissed = false;                                      // dismissed for this outage
+extern bool inSetup;
+bool noWifiIcon = false;                                             // welcome / setup / connected screens: no Wi-Fi icon
+bool wifiEverUp = false;                                             // connected at least once since start
+const uint32_t WIFI_WARN_MS = 60000UL;                               // warning after 1 min without Wi-Fi (Mat, 2026-12-18)
+const uint32_t WIFI_RETRY_MS = 20000UL;                              // background reconnect attempt every 20 s
+const uint32_t SPLASH_MAX_MS = 15000UL;                              // splash: until connected, at most 15 s (Mat, 2026-12-18)
 uint8_t cfgMapRoute = 4;                                             // ferry map's home route (phone settings, 2026-12-09)
 int homeView() { return cfgMapRoute; }
 Sailing fromSea[3], fromBbi[3]; int nSea = 0, nBbi = 0;           // Seattle-Bainbridge, 3 each (ferry map page)
 Sailing schedA[7], schedB[7]; int nSchedA = 0, nSchedB = 0;       // selected route, 7 each (sailings page)
+Sailing prevA, prevB;                                             // the sailing that last left, each direction (time "" = none yet); four-ferry layout, Mat 2026-12-18
+Sailing lastDep;                                                  // set by fetchSailings: the latest departed sailing of that direction
 bool dataOk = false, schedOk = false;
 WeatherData wx; bool wxOk = false;
 RadarData rd; bool rdOk = false;
@@ -337,15 +370,19 @@ bool fetchVessels() {
 }
 
 // Next 'maxN' remaining sailings from 'from' to 'to' with vessel names and drive-up spaces.
+// Asks for the whole day (not only remaining) so the one that just left is known: it goes to lastDep.
 bool fetchSailings(int from, int to, Sailing* out, int& n, int maxN) {
-  String sched = httpGet("/schedule/rest/scheduletoday/" + String(from) + "/" + String(to) + "/true");
+  String sched = httpGet("/schedule/rest/scheduletoday/" + String(from) + "/" + String(to) + "/false");
   if (sched.isEmpty()) return false;
   String space = httpGet("/terminals/rest/terminalsailingspace/" + String(from));
-  n = 0;
+  n = 0; lastDep = Sailing(); lastDep.cars = -1; lastDep.cancelled = false;
+  long now = nowMinutes();
   eachBlock(sched, "SchedTime", [&](const String& b) {
+    String t = tagVal(b, "DepartingTime");
+    if (now >= 0 && minutesFromIso(t) < now) { lastDep.time = t; lastDep.vessel = tagVal(b, "VesselName"); return; }
     if (n >= maxN) return;
     Sailing& s = out[n++];
-    s.time = tagVal(b, "DepartingTime");
+    s.time = t;
     s.vessel = tagVal(b, "VesselName");
     s.cars = -1; s.cancelled = false;
   });
@@ -397,8 +434,10 @@ bool fetchTermDeps(int id) {
 // The selected route refreshes with the ferry task (every minute, for car spaces); the others refresh in the
 // background, one route per run, about once an hour (Mat, 2026-12-07: "can be fetched at larger intervals").
 Sailing rcA[NROUTES][7], rcB[NROUTES][7]; int rnA[NROUTES], rnB[NROUTES]; uint32_t rcMs[NROUTES];   // rcMs 0 = not fetched
+Sailing rcPA[NROUTES], rcPB[NROUTES];                                                               // the last departed, each direction
 const uint32_t ROUTE_CACHE_MAX_MS = 3600000UL;
-void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb) {
+void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb, const Sailing& pa, const Sailing& pb) {
+  rcPA[r] = pa; rcPB[r] = pb;
   for (int i = 0; i < na; i++) rcA[r][i] = a[i];
   for (int i = 0; i < nb; i++) rcB[r][i] = b[i];
   rnA[r] = na; rnB[r] = nb; rcMs[r] = millis() | 1;
@@ -406,9 +445,9 @@ void routeCacheStore(int r, Sailing* a, int na, Sailing* b, int nb) {
 bool routeCacheLoad(int r) {                                   // fills the Sailings page from the cache, dropping departed boats
   if (!rcMs[r]) return false;
   long now = nowMinutes();
-  nSchedA = nSchedB = 0;
-  for (int i = 0; i < rnA[r]; i++) if (now < 0 || minutesFromIso(rcA[r][i].time) >= now) schedA[nSchedA++] = rcA[r][i];
-  for (int i = 0; i < rnB[r]; i++) if (now < 0 || minutesFromIso(rcB[r][i].time) >= now) schedB[nSchedB++] = rcB[r][i];
+  nSchedA = nSchedB = 0; prevA = rcPA[r]; prevB = rcPB[r];
+  for (int i = 0; i < rnA[r]; i++) { if (now < 0 || minutesFromIso(rcA[r][i].time) >= now) schedA[nSchedA++] = rcA[r][i]; else if (!rcA[r][i].cancelled) prevA = rcA[r][i]; }
+  for (int i = 0; i < rnB[r]; i++) { if (now < 0 || minutesFromIso(rcB[r][i].time) >= now) schedB[nSchedB++] = rcB[r][i]; else if (!rcB[r][i].cancelled) prevB = rcB[r][i]; }
   schedOk = true; return true;
 }
 bool taskRoutes() {                                            // refresh the stalest other route
@@ -426,9 +465,10 @@ bool taskRoutes() {                                            // refresh the st
 #endif
     return true;
   }
-  static Sailing ta[7], tb[7]; int na = 0, nb = 0;
-  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, 7) && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, 7);
-  if (ok) routeCacheStore(best, ta, na, tb, nb);
+  static Sailing ta[7], tb[7], pa, pb; int na = 0, nb = 0;
+  bool ok = fetchSailings(ROUTES[best].idA, ROUTES[best].idB, ta, na, 7); pa = lastDep;
+  ok = ok && fetchSailings(ROUTES[best].idB, ROUTES[best].idA, tb, nb, 7); pb = lastDep;
+  if (ok) routeCacheStore(best, ta, na, tb, nb, pa, pb);
   return ok;
 }
 
@@ -438,18 +478,19 @@ bool taskFerry() {
   int n;
   if (ok) {
     if (routeSel == 0) {                                       // one fetch serves both pages
-      ok = fetchSailings(SEA, BBI, schedA, nSchedA, 7) && fetchSailings(BBI, SEA, schedB, nSchedB, 7);
+      ok = fetchSailings(SEA, BBI, schedA, nSchedA, 7); if (ok) prevA = lastDep;
+      ok = ok && fetchSailings(BBI, SEA, schedB, nSchedB, 7); if (ok) prevB = lastDep;
       if (ok) { nSea = min(3, nSchedA); nBbi = min(3, nSchedB); for (int i = 0; i < 3; i++) { fromSea[i] = schedA[i]; fromBbi[i] = schedB[i]; } }
     } else {
       ok = fetchSailings(SEA, BBI, fromSea, nSea, 3) && fetchSailings(BBI, SEA, fromBbi, nBbi, 3);
-      if (ok) ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, 7) &&
-                   fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, 7);
+      if (ok) { ok = fetchSailings(ROUTES[routeSel].idA, ROUTES[routeSel].idB, schedA, nSchedA, 7); if (ok) prevA = lastDep; }
+      if (ok) { ok = fetchSailings(ROUTES[routeSel].idB, ROUTES[routeSel].idA, schedB, nSchedB, 7); if (ok) prevB = lastDep; }
     }
   }
   (void)n;
   if (ok && fView >= 0 && fView != 4 && page == 0)              // a route view is open: its terminals' departures, fresh (all boards since 2026-12-09)
     for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) { int id = WSF_ROUTES[fView].term[k]; if (!tdepMs[id] || millis() - tdepMs[id] > 50000UL) fetchTermDeps(id); }
-  if (ok) routeCacheStore(routeSel, schedA, nSchedA, schedB, nSchedB);
+  if (ok) routeCacheStore(routeSel, schedA, nSchedA, schedB, nSchedB, prevA, prevB);
   dataOk = ok; schedOk = ok || schedOk;
   return ok;
 }
@@ -461,7 +502,7 @@ String clockSig(int gran) {
 }
 // Ferry page signature in three parts, one per screen band, so only the changed band is redrawn.
 void ferryRegions(String* r) {
-  String view = String(fView) + "," + String(boatCard) + "|";         // another route or a boat card: every band changes
+  String view = String(fView) + "," + String(boatCard) + (navInside ? "i" : "") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W" : "") + (updPromptShown() ? "U" : "") + "|";         // another route or a boat card: every band changes
   if (!BOARD_NATIVE && (boatCard >= 0 || (fView >= 0 && fView != 4))) {
     long h = 0; String code = WSF_ROUTES[fView >= 0 ? fView : 4].code;
     for (int i = 0; i < nAllB; i++) if (allB[i].route == code || boatCard >= 0) h += (long)(allB[i].lat * 2e4) + (long)(allB[i].lon * 2e4) + allB[i].late * 7 + allB[i].atDock;
@@ -489,7 +530,7 @@ String ferrySigA() {
   return s;
 }
 String schedSigA() {
-  String s = clockSig(5) + String(routeSel) + String(schedOk ? 1 : 0);
+  String s = clockSig(BOARD_NATIVE ? 1 : 2) + String(routeSel) + String(schedOk ? 1 : 0) + prevA.time + prevB.time;   // countdown on the NOW card
   for (int i = 0; i < nSchedA; i++) s += schedA[i].time + String(schedA[i].cars) + (schedA[i].cancelled ? "x" : "");
   for (int i = 0; i < nSchedB; i++) s += schedB[i].time + String(schedB[i].cars) + (schedB[i].cancelled ? "x" : "");
   return s;
@@ -543,7 +584,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
   if (full) display.setFullWindow(); else display.setPartialWindow(0, y0, 400, y1 - y0 + 1);
   uint32_t t0 = millis();
   display.firstPage();
-  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); } while (display.nextPage());
+  do { display.fillScreen(WHT); display.setTextColor(BLK); drawFn(); if (wifiWarnOn && !managerOn) drawWifiWarnA(); else if (updPromptShown()) drawUpdPromptA(); } while (display.nextPage());
   panelOn = true; lastRenderMs = millis();         // powered off later by maintainPanel(), so quick page changes skip the power-up
   if (full) { partialCount = 0; lastFullMs = millis(); firstDraw = false; }
   else if (y0 == 0 && y1 == 299) partialCount++;   // small band updates (clock, boats) barely ghost: they don't count
@@ -553,7 +594,7 @@ void renderBand(void (*drawFn)(), bool legacy, bool forceFull, int y0, int y1) {
 
 void render(void (*drawFn)(), bool legacy, bool forceFull) { renderBand(drawFn, legacy, forceFull, 0, 299); }
 
-String currentSig() { return managerOn ? mgrSig() : String(page) + "|" + PAGES[page].sig(); }
+String currentSig() { return managerOn ? mgrSig() : String(page) + (navInside ? "i|" : "|") + (wifiUpUI ? "w" : "x") + (wifiWarnOn ? "W|" : "|") + (updPromptShown() ? "U|" : "") + PAGES[page].sig(); }
 void drawNow(bool forceFull) {
 #if BOARD_NATIVE
   if (!managerOn && nativeHas(page)) { nativeDraw(page); lastDrawnPage = page; lastSignature = currentSig(); return; }
@@ -590,13 +631,14 @@ void maintainPanel() {
 void refreshIfChanged() { if (currentSig() != lastSignature) drawNow(false); }
 
 // ---------- network ----------
-bool connectWifi() {
+bool connectWifi() { return connectWifiWait(30000); }
+bool connectWifiWait(uint32_t ms) {
   if (WiFi.status() == WL_CONNECTED) return true;
   if (cfgSsid.length() == 0) return false;
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(slugName(cfgName, true).c_str());
   WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());
-  for (int i = 0; i < 60 && WiFi.status() != WL_CONNECTED; i++) { delay(500); }
+  for (uint32_t t0 = millis(); millis() - t0 < ms && WiFi.status() != WL_CONNECTED; ) delay(100);
   if (WiFi.status() == WL_CONNECTED) Serial.println(String("WiFi OK: ") + WiFi.localIP().toString());
   else Serial.println("WiFi FAILED");
   return WiFi.status() == WL_CONNECTED;
@@ -622,7 +664,7 @@ uint32_t taskEvery[NTASKS] = {60000UL, 600000UL, 3600000UL, 900000UL, 3600000UL,
 uint32_t taskDue[NTASKS] = {0, 0, 0, 0, 0, 0};
 int hsDay = -1;
 bool runTask(int t) {
-  if (WiFi.status() != WL_CONNECTED) { connectWifi(); if (WiFi.status() != WL_CONNECTED) return false; }
+  if (WiFi.status() != WL_CONNECTED) return false;               // no waiting: wifiMonitor() reconnects in the background (2026-12-18)
   switch (t) {
     case T_FERRY: return taskFerry();
     case T_ROUTES: return taskRoutes();
@@ -662,7 +704,7 @@ void runTasks() {
 }
 
 // ---------- input ----------
-enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY };
+enum { EV_NONE, EV_NEXT, EV_PREV, EV_OK, EV_OKLONG, EV_HOME, EV_MENULONG, EV_EXIT, EV_SETUP, EV_GOTO, EV_ROUTE, EV_HOUR, EV_PICK, EV_FVIEW, EV_RZOOM, EV_RLAYER, EV_BOAT, EV_CARDX, EV_GEAR, EV_FCVIEW, EV_DAY, EV_UPDGO };
 int evArg = 0;                                   // EV_GOTO: page, EV_ROUTE: route, EV_HOUR: rain hour, EV_PICK: manager row (touch boards)
 bool anyKeyDown() {
   return digitalRead(KEY_HOME) == LOW || digitalRead(KEY_EXIT) == LOW || digitalRead(KEY_PREV) == LOW ||
@@ -702,6 +744,8 @@ int actionEvent(int act) {
   if (act >= HA_TAB0 && act < HA_TAB0 + NPG) { evArg = act - HA_TAB0; return EV_GOTO; }
   if (act >= HA_ROUTE0 && act < HA_ROUTE0 + NROUTES) { evArg = act - HA_ROUTE0; return EV_ROUTE; }
   if (act == HA_ALLROUTES) { evArg = -1; return EV_FVIEW; }
+  if (act == HA_UPDGO) return EV_UPDGO;
+  if (act == HA_UPDGO + 1) return EV_EXIT;                          // update prompt: Later
   if (act >= HA_FROUTE0 && act < HA_FROUTE0 + WSF_NROUTES) { evArg = act - HA_FROUTE0; return EV_FVIEW; }
   if (act >= HA_HOUR0 && act < HA_HOUR0 + 4) { evArg = act - HA_HOUR0; return EV_HOUR; }
   if (act == HA_RZOOM0 || act == HA_RZOOM0 + 1) { evArg = act - HA_RZOOM0; return EV_RZOOM; }
@@ -882,10 +926,10 @@ void leaveManager() {
   drawNow(false);                                  // leaving the manager: partial; the clean-up refresh comes when idle
 }
 void handleManager(int ev) {
-  if (ev == EV_PICK) { if (!mgrGrab) mgrCursor = constrain(evArg, 0, NPG - 1); refreshIfChanged(); return; }   // touch: tap a row
+  if (ev == EV_PICK) { if (!mgrGrab) mgrCursor = constrain(evArg, 0, NPG_LIVE - 1); refreshIfChanged(); return; }   // touch: tap a row
   int pos = mgrCursor;
   if (ev == EV_NEXT || ev == EV_PREV) {
-    int d = ev == EV_NEXT ? 1 : -1, np = (pos + d + NPG) % NPG;
+    int d = ev == EV_NEXT ? 1 : -1, np = (pos + d + NPG_LIVE) % NPG_LIVE;
     if (mgrGrab) { uint8_t tmp = pgOrder[pos]; pgOrder[pos] = pgOrder[np]; pgOrder[np] = tmp; }
     mgrCursor = np;
   } else if (ev == EV_OK && !mgrGrab) {
@@ -903,7 +947,7 @@ void handleManager(int ev) {
 void setup() {
   Serial.begin(115200);
   delay(BOARD_EPAPER ? 500 : 3000);                 // LCD boards: time to open the serial monitor
-  Serial.printf("household display start: %s (%s), firmware %s\n", BOARD_NAME, BOARD_TAG, FW_VERSION);
+  Serial.printf("household display start: %s (%s %s), firmware %s\n", BOARD_NAME, BOARD_TAG, VER_TAG, FW_VERSION);
   const int keys[] = {KEY_HOME, KEY_EXIT, KEY_PREV, KEY_NEXT, KEY_OK};
   for (int k : keys) if (k >= 0) pinMode(k, INPUT_PULLUP);
   BOOT_TRACE("boot: buttons");
@@ -925,16 +969,21 @@ void setup() {
   loadConfig();
   BOOT_TRACE("boot: wifi");
   page = firstPage(); fView = homeView();
-  if (cfgSsid.length() == 0) runSetup("Welcome. Scan the code with your phone camera to set up this display.");
-  else if (!connectWifi()) runSetup(String("Couldn't reach ") + cfgSsid + ". Fix the WiFi here, or " + HINT_WIFI_RETRY + ".");
+  // Splash while it connects (at most 15 s), then the pages, with or without Wi-Fi (Mat, 2026-12-18).
+  // No Wi-Fi saved: the welcome screen, then setup; "Later" goes to the pages and setup stays one hold away.
+  uint32_t splashMs = millis();
+  render(drawSplashA, false, true);
+  if (cfgSsid.length() == 0) { if (runWelcome()) runSetup(""); }
+  else connectWifiWait(SPLASH_MAX_MS - min(SPLASH_MAX_MS, millis() - splashMs));
+  wifiUpUI = WiFi.status() == WL_CONNECTED; wifiEverUp = wifiUpUI;
   configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
-  for (int i = 0; i < 20 && !timeOk(); i++) delay(250);
+  for (int i = 0; i < 20 && wifiUpUI && !timeOk(); i++) delay(250);
   BOOT_TRACE("boot: servers");
   startHomeServer();
   startOTA();
   taskDue[T_FERRY] = millis() + taskEvery[T_FERRY]; taskDue[T_WEATHER] = taskDue[T_TIDES] = taskDue[T_CAL] = taskDue[T_HORO] = 0;
   BOOT_TRACE("boot: first ferry fetch");
-  bool ok = runTask(T_FERRY);                       // ferry data first, then draw; the rest loads in the background
+  bool ok = wifiUpUI && runTask(T_FERRY);           // ferry data first, then draw; the rest loads in the background
   if (!ok) taskDue[T_FERRY] = millis() + 30000UL;
   if (WiFi.status() == WL_CONNECTED) esp_ota_mark_app_valid_cancel_rollback();   // new firmware reached WiFi: keep it
   BOOT_TRACE("boot: first draw");
@@ -946,12 +995,102 @@ void setup() {
 extern "C" bool verifyRollbackLater() { return true; }
 
 bool pendingDraw = false; uint32_t drawAt = 0;
+#if !BOARD_NATIVE
+// ---------- page navigation on the 5-button e-paper board (Mat, 2026-12-14) ----------
+// UP/DOWN move between pages. MENU (or OK) goes inside a page; there UP/DOWN step through its views
+// (routes, maps, days...) and OK does the page's extra action (boat cards, next hour). EXIT goes back to the
+// pages; EXIT again, or MENU twice quickly, goes home to the ferry page. Hold MENU: page manager.
+// Replaces the 1.10.0 scheme (OK = first view action, EXIT = second); the old handlers below stay for other boards.
+bool navInside = false;
+const bool NAV5 = !BOARD_NATIVE && KEY_PREV >= 0 && KEY_EXIT >= 0;
+bool pageHasInside(int p) { return p == 0 || p == 1 || p == 2 || p == 3 || p == 4 || p == 5 || p == 10; }
+String navHint() {
+  String dot = String("  ") + DOT + "  ";
+  switch (page) {
+    case 0: return boatCard >= 0 ? String("BOAT") + dot + "EXIT CLOSE" : String("ROUTE") + dot + "OK BOATS" + dot + "EXIT";
+    case 1: return String("ROUTE") + dot + "EXIT";
+    case 2: return String("VIEW") + dot + "EXIT";
+    case 3: return String("MAP") + dot + "OK HOUR" + dot + "EXIT";
+    case 4: return String("DAY") + dot + "EXIT";
+    case 5: return String("VOICE") + dot + "EXIT";
+    case 10: return String("MOTIVATE / DEMOTIVATE") + dot + "EXIT";       // UP motivates, DOWN demotivates
+  }
+  return "EXIT";
+}
+static void navLeave() {                                           // views that only make sense inside reset
+  if (page == 4) calSel = -1;
+  if (page == 2) fcView = 0;
+  if (page == 0) boatCard = -1;
+  navInside = false;
+}
+static void navHome() { navLeave(); page = firstPage(); fView = homeView(); radarHour = 0; quoteReveal = false; }
+static void navStep(int d) {                                       // UP = -1, DOWN = +1, inside a page
+  switch (page) {
+    case 0:
+      if (boatCard >= 0) { int list[8], n = ferryBoatsE(list, 8), at = 0; for (int i = 0; i < n; i++) if (list[i] == boatCard) at = i;
+        if (n) boatCard = list[(at + d + n) % n]; boatCardMs = millis(); }
+      else { static const int order[WSF_NROUTES] = {4, 5, 6, 7, 0, 1, 2, 3};   // home first, then south, then round from the north
+        int cur = fView < 0 ? 4 : fView, at = 0; for (int i = 0; i < WSF_NROUTES; i++) if (order[i] == cur) at = i;
+        fView = order[(at + d + WSF_NROUTES) % WSF_NROUTES]; fViewMs = millis();
+        if (fView != 4) for (int k = 0; k < WSF_ROUTES[fView].nTerm; k++) if (!tdepMs[WSF_ROUTES[fView].term[k]]) { taskDue[T_FERRY] = millis() + 300; break; } }
+      break;
+    case 1:
+      routeSel = (routeSel + d + NROUTES) % NROUTES; saveSettings();
+      if (!routeCacheLoad(routeSel)) { nSchedA = nSchedB = 0; schedOk = false; }
+      taskDue[T_FERRY] = millis() + 1500; break;
+    case 2: fcView = d > 0 ? 1 : 0; break;
+    case 3: { int k = rainZoom * 3 + (rainLayer == 1 || rainLayer == 2 ? rainLayer : 0); k = (k + d + 6) % 6; rainZoom = k / 3; rainLayer = k % 3; } break;
+    case 4: { long today = nowWall() / 86400L; calSel = constrain(calSel + d, today, today + 13); calSelMs = millis(); } break;
+    case 5: { long dn = localDayNumber(); if (dn != voiceBumpDay) { voiceBumpDay = dn; voiceBump = 0; } voiceBump += d > 0 ? 1 : 3; } break;   // 4 voices: +3 = back one
+    case 10: if (quoteSwap(d < 0 ? 1 : 0)) quoteReveal = false; break;
+  }
+}
+// Returns true when the event was used here.
+bool navEvent(int ev) {
+  if (!NAV5 || managerOn) return false;
+  static uint32_t lastMenuMs = 0;
+  uint32_t now = millis();
+  if (ev == EV_HOME) {
+    if (now - lastMenuMs < 700) { lastMenuMs = 0; navHome(); pendingDraw = true; drawAt = now; return true; }   // MENU twice: home
+    lastMenuMs = now;
+    if (!navInside && pageHasInside(page)) { navInside = true; if (page == 4) { calSel = nowWall() / 86400L; calSelMs = now; } }
+    pendingDraw = true; drawAt = now + 450;                         // wait out a second MENU press before drawing
+    return true;
+  }
+  if (ev == EV_EXIT) {
+    if (navInside && page == 0 && boatCard >= 0) boatCard = -1;   // a boat card closes first
+    else if (navInside) navLeave();
+    else navHome();
+    pendingDraw = true; drawAt = now + 60; return true;
+  }
+  if (ev == EV_OK) {
+    if (!navInside) { if (pageHasInside(page)) { navInside = true; if (page == 4) { calSel = nowWall() / 86400L; calSelMs = now; } } }
+    else if (page == 0) {                                           // boat cards, one boat per press
+      int list[8], n = ferryBoatsE(list, 8), at = -1; for (int i = 0; i < n; i++) if (list[i] == boatCard) at = i;
+      boatCard = boatCard < 0 ? (n ? list[0] : -1) : at >= 0 && at + 1 < n ? list[at + 1] : -1; boatCardMs = now;
+    }
+    else if (page == 3) radarHour = (radarHour + 1) % 4;
+    pendingDraw = true; drawAt = now + 60; return true;
+  }
+  if (navInside && (ev == EV_NEXT || ev == EV_PREV)) { navStep(ev == EV_NEXT ? 1 : -1); pendingDraw = true; drawAt = now + 120; return true; }
+  return false;
+}
+#else
+bool navInside = false;                                            // the P4 is touch-only: no inside mode
+String navHint() { return ""; }
+bool navEvent(int) { return false; }
+static void navLeave() { navInside = false; }
+#endif
+
 // Touches, button presses and redraws. Runs from loop() and also while a network request is in flight
 // (uiPump, from netGet), so a slow server never freezes the screen; nested = called from uiPump.
 void uiStep(bool nested) {
   int ev = remapEvent(pollEvent());
   if (ev == EV_SETUP && nested) ev = EV_NONE;                   // setup takes over the screen: only from the main loop
   if (ev == EV_SETUP) { managerOn = false; runSetup(""); startHomeServer(); startOTA(); drawNow(true); ev = EV_NONE; }
+  if (ev != EV_NONE && ev != EV_SETUP && updPromptShown()) { if (!nested) updPromptKey(ev); ev = EV_NONE; }   // update prompt: OK / Install, else later
+  if (ev != EV_NONE && wifiWarnOn && !managerOn) { wifiWarnOn = false; wifiWarnDismissed = true; pendingDraw = true; drawAt = millis(); ev = EV_NONE; }   // any key / tap closes the Wi-Fi warning
+  if (ev != EV_NONE && navEvent(ev)) ev = EV_NONE;                // 5-button e-paper: pages / inside a page
   if (ev != EV_NONE) {
     if (managerOn) handleManager(ev);
     else if (ev == EV_NEXT || ev == EV_PREV) {
@@ -1031,19 +1170,51 @@ void uiStep(bool nested) {
 #if !BOARD_NATIVE
   if (fView != homeView() && page == 0 && millis() - fViewMs > 300000UL && millis() - lastKeyMs > 300000UL) { fView = homeView(); pendingDraw = true; drawAt = millis(); }   // back to the home route after 5 min
 #endif
-  { static int lastPage = -1; if (page != lastPage) { lastPage = page; calSel = -1; if (!BOARD_NATIVE) fcView = 0; } }   // page views reset when leaving            // a picked day resets when leaving the calendar
-  if (calSel >= 0 && millis() - calSelMs > 120000UL) { calSel = -1; pendingDraw = true; drawAt = millis(); }   // and after 2 min
+  { static int lastPage = -1; if (page != lastPage) { lastPage = page; calSel = -1; navInside = false; if (!BOARD_NATIVE) fcView = 0; } }   // page views reset when leaving            // a picked day resets when leaving the calendar
+  if (calSel >= 0 && !navInside && millis() - calSelMs > 120000UL) { calSel = -1; pendingDraw = true; drawAt = millis(); }   // and after 2 min
+  if (navInside && millis() - lastKeyMs > 120000UL) { navLeave(); pendingDraw = true; drawAt = millis(); }   // inside a page: back out after 2 min idle
   if (pendingDraw && (int32_t)(millis() - drawAt) >= 0) { pendingDraw = false; refreshIfChanged(); }
   blPoll();                                                          // backlight: night dim, sleep, tap to wake
 }
 bool inPump = false;
 void uiPump() { if (inPump) return; inPump = true; uiStep(true); inPump = false; }
 
+// Wi-Fi in the background (Mat, 2026-12-18): retry every 20 s without blocking; the header icon is crossed out after
+// 5 s down; the warning pops up after 1 min and goes away by itself when Wi-Fi is back.
+void wifiMonitor() {
+  static uint32_t downSince = 0, lastTry = 0;
+  static bool wasUp = WiFi.status() == WL_CONNECTED;
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up) {
+    if (!wasUp) {                                                 // back: servers, clock, and fresh data now
+      Serial.println("WiFi back: " + WiFi.localIP().toString());
+      startHomeServer(); startOTA(); configTzTime(TZ_PACIFIC, "pool.ntp.org", "time.nist.gov");
+      for (int i = 0; i < NTASKS; i++) taskDue[i] = millis() + i * 1500UL;
+      if (!wifiEverUp) esp_ota_mark_app_valid_cancel_rollback();
+      wifiEverUp = true;
+    }
+    downSince = 0; wifiWarnDismissed = false;
+    if (!wifiUpUI || wifiWarnOn) { wifiUpUI = true; wifiWarnOn = false; pendingDraw = true; drawAt = millis(); }
+  } else {
+    if (!downSince) { downSince = millis(); wifiLostAt = timeOk() ? (uint32_t)nowWall() : 0; }
+    if (wifiUpUI && millis() - downSince > 5000) { wifiUpUI = false; pendingDraw = true; drawAt = millis(); }
+    if (!wifiWarnOn && !wifiWarnDismissed && cfgSsid.length() && millis() - downSince > WIFI_WARN_MS && !inSetup) { wifiWarnOn = true; pendingDraw = true; drawAt = millis(); }
+    if (cfgSsid.length() && millis() - lastTry > WIFI_RETRY_MS) {
+      lastTry = millis();
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());             // returns at once; the connection comes in the background
+    }
+  }
+  wasUp = up;
+}
+
 void loop() {
+  wifiMonitor();
   serviceServer();
   ArduinoOTA.handle();
   uiStep(false);
   if (!managerOn) runTasks();
+  if (!managerOn) updTick();
   if (extrasPoll(false) && !pendingDraw) refreshIfChanged();      // indoor sensor / battery changed
   if (!pendingDraw) maintainPanel();
   delay(15);

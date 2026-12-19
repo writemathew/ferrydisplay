@@ -7,7 +7,7 @@
 #define UPLOAD_FILE_WRITE 1
 #define UPLOAD_FILE_END 2
 struct HTTPUpload{int status;String filename;uint8_t buf[16];size_t currentSize,totalSize;};
-struct WebServer{ WebServer(int){} std::map<std::string,std::function<void()>> h; HTTPUpload up; std::map<std::string,std::string> args; std::string last;
+struct WebServer{ WebServer(int){} String uri(){return "";} std::map<std::string,std::function<void()>> h; HTTPUpload up; std::map<std::string,std::string> args; std::string last;
  void on(const char* p,std::function<void()> f){h[p]=f;} void on(const char* p,int,std::function<void()> f){h[p]=f;} void on(const char* p,int,std::function<void()> f,std::function<void()>){h[p]=f;}
  void onNotFound(std::function<void()>){} void begin(){} void handleClient(){} void collectHeaders(const char**,size_t){}
  String arg(const char* k){auto it=args.find(k);return it==args.end()?String(""):String(it->second.c_str());} String arg(const String& k){return arg(k.c_str());}

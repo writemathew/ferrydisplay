@@ -4,6 +4,7 @@
 void defaultSettings() {
   for (int i = 0; i < NPG; i++) pgOrder[i] = i;
   pgMask = DEFAULT_MASK;
+  retireOlderPages();
   routeSel = 0;
 }
 
@@ -25,6 +26,18 @@ void loadSettings() {
   if (savedN < NPG) mask |= DEFAULT_MASK & ~((1u << savedN) - 1);   // new pages start in their default on/off state
   if (mask & ((1 << NPG) - 1)) pgMask = mask & ((1 << NPG) - 1);
   if (routeSel < 0 || routeSel >= NROUTES) routeSel = 0;
+  retireOlderPages();
+}
+
+// The older astro pages (Sky now, Week ahead, Today detailed) are retired (Mat, 2026-12-18): always off, listed
+// nowhere, kept at the end of the order. Their code stays as a rollback; set .legacy false to bring one back.
+
+void retireOlderPages() {
+  uint8_t res[NPG]; int n = 0;
+  for (int i = 0; i < NPG; i++) if (!PAGES[pgOrder[i]].legacy) res[n++] = pgOrder[i];
+  NPG_LIVE = n;
+  for (int i = 0; i < NPG; i++) if (PAGES[pgOrder[i]].legacy) res[n++] = pgOrder[i];
+  for (int i = 0; i < NPG; i++) { pgOrder[i] = res[i]; if (PAGES[i].legacy) pgMask &= ~(1 << i); }
 }
 
 void saveSettings() {
@@ -36,7 +49,7 @@ void saveSettings() {
   p.end();
 }
 
-bool pageOn(int pageIdx) { return pgMask & (1 << pageIdx); }
+bool pageOn(int pageIdx) { return !PAGES[pageIdx].legacy && (pgMask & (1 << pageIdx)); }
 
 // Position of 'pageIdx' in the order list, then the next/previous enabled page from there.
 int stepPage(int pageIdx, int dir) {

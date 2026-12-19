@@ -47,39 +47,53 @@ void drawFerryA() {
 #endif
 
 // ---------- Sailings (route picker: OK) ----------
+// Four-ferry layout (Mat 2026-12-18, option A): per direction, the one that just left, the next one big on a black
+// card with its countdown and car spaces, then the two after. Replaces the 7-row table; rollback = git 1.11.0-beta.4.
 void drawScheduleA() {
   const RouteDef& R = ROUTES[routeSel];
   hdrA(String("SAILINGS  ") + DOT + "  " + upper(R.title), nowStr());
+  long now = nowMinutes();
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 206 : 12; Sailing* s = c ? schedB : schedA; int n = c ? nSchedB : nSchedA;
+    int x0 = c ? 206 : 12, x1 = x0 + 182; Sailing* s = c ? schedB : schedA; int n = c ? nSchedB : nSchedA;
+    const Sailing& pv = c ? prevB : prevA;
     tx(x0, 26, upper(String("To ") + (c ? R.a : R.b)), F_LAB, 'l', 1);
-    tx(x0 + 179, 26, "CARS", F_LAB, 'r', 1);
-    if (n == 0) { tx(x0 + 2, 60, schedOk ? "No more sailings today" : "Waiting for data...", F_T14); continue; }
-    bool prevPM = false;
-    for (int i = 0; i < n; i++) {
-      int y = 40 + i * 19;
-      bool pm = isPM(s[i].time);
-      String t = (i == 0 || pm != prevPM) ? hmAP(s[i].time) : hm(s[i].time);
-      prevPM = pm;
-      txb(x0 + 2, y + 13, t, i == 0 ? F_T14M : F_T14);
-      if (s[i].cancelled) { display.drawFastHLine(x0 + 2, y + 8, tw(i == 0 ? F_T14M : F_T14, t), BLK); }
-      txb(x0 + 78, y + 13, upper(fitText(s[i].vessel, F_LAB, 68)), F_LAB, 'l', 0);
-      txb(x0 + 179, y + 13, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("-") : String(s[i].cars), F_BODY, 'r');
+    if (pv.time.length()) {                                           // just left
+      int w = tx(x0, 41, String("LEFT ") + hm(pv.time), F_LAB, 'l', 1);
+      tx(x0 + w + 6, 41, upper(fitText(pv.vessel, F_LAB, x1 - x0 - w - 8)), F_LAB, 'l', 0);
     }
-    display.drawRoundRect(x0 - 4, 38, 187, 18, 2, BLK);          // next sailing
+    if (n == 0) { tx(x0 + 2, 80, schedOk ? "No more sailings" : "Waiting for data...", F_T14); continue; }
+    const Sailing& b0 = s[0];
+    display.fillRoundRect(x0 - 3, 55, x1 - x0 + 6, 96, 4, BLK);       // the next one
+    int w = tx(x0 + 4, 60, hm(b0.time), F_T40, 'l', 0, WHT);
+    tx(x0 + 10 + w, 64, isPM(b0.time) ? "PM" : "AM", F_T14M, 'l', 0, WHT);
+    if (b0.cancelled) display.fillRect(x0 + 4, 80, w, 3, WHT);
+    tx(x0 + 4, 108, upper(fitText(b0.vessel, F_LAB, 170)), F_LAB, 'l', 1, WHT);
+    int dm = now >= 0 ? (int)(minutesFromIso(b0.time) - now) : -1;
+    String sub = b0.cancelled ? String("CANCELLED") : dm < 0 ? String("") : dm == 0 ? String("Leaving now") : dm < 60 ? String("in ") + dm + " min" : String("in ") + dm / 60 + " h " + dm % 60 + " m";
+    tx(x0 + 4, 126, sub, F_T14M, 'l', 0, WHT);
+    if (!b0.cancelled) tx(x1 - 4, 128, (b0.cars < 0 ? String("-") : String(b0.cars)) + " cars", F_BODY, 'r', 0, WHT);
+    for (int i = 1; i < 3 && i < n; i++) {                            // the two after
+      int y = 158 + (i - 1) * 36;
+      String t = isPM(s[i].time) != isPM(b0.time) ? hmAP(s[i].time) : hm(s[i].time);
+      int tw2 = tx(x0, y, t, F_T30);
+      if (s[i].cancelled) display.fillRect(x0, y + 15, tw2, 3, BLK);
+      tx(x0 + max(tw2, 74) + 8, y + 11, upper(fitText(s[i].vessel, F_LAB, 64)), F_LAB, 'l', 0);
+      tx(x1, y + 10, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("-") : String(s[i].cars), F_BODY, 'r');
+    }
+    if (n == 1) tx(x0, 162, "Last one today", F_BODY);
+    else if (n == 2) tx(x0, 200, "Last one today", F_BODY);
   }
-  hline(12, 388, 180);
-  int x = 12 + tx(12, 187, "ROUTE", F_LAB, 'l', 1) + 8;
+  vline(200, 24, 228);
+  hline(12, 388, 234);
+  int x = 12 + tx(12, 242, "ROUTE", F_LAB, 'l', 1) + 8;
   for (int i = 0; i < NROUTES; i++) {
     int w = tw(F_LAB, ROUTES[i].code, 1) + 12;
-    if (i == routeSel) { display.fillRoundRect(x, 184, w, 15, 7, BLK); tx(x + w / 2, 187, ROUTES[i].code, F_LAB, 'm', 1, WHT); }
-    else tx(x + w / 2, 187, ROUTES[i].code, F_LAB, 'm', 1);
+    if (i == routeSel) { display.fillRoundRect(x, 239, w, 15, 7, BLK); tx(x + w / 2, 242, ROUTES[i].code, F_LAB, 'm', 1, WHT); }
+    else tx(x + w / 2, 242, ROUTES[i].code, F_LAB, 'm', 1);
     x += w + 3;
   }
-  hline(12, 388, 206);
-  tx(12, 214, BTN_OK "  NEXT ROUTE", F_LAB, 'l', 1);
-  tx(12, 232, R.title, F_T30);
-  tx(12, 276, "Sailings left today", F_BODY);
+  hline(12, 388, 260);
+  if (!navInside) tx(12, 270, BTN_MENU "  ROUTES", F_LAB, 'l', 1);
 }
 
 // ---------- Weather ----------
@@ -124,7 +138,7 @@ void drawWeatherA() {
   }
   String rs = upper(rainSummary(w)); if (!isnan(w.rainToday)) rs += String("  ") + DOT + "  " + String(w.rainToday, 2) + " IN TODAY";
   tx(12, 284, fitText(rs, F_LAB, 290), F_LAB, 'l', 1);
-  if (wx.nD >= 3) tx(388, 284, BTN_OK "  3 DAYS", F_LAB, 'r', 1);
+  if (wx.nD >= 3 && !navInside) tx(388, 284, BTN_MENU "  3 DAYS", F_LAB, 'r', 1);
 }
 
 // ---------- 3 days + days 4-10 (OK on the Weather page; Mat 2026-12-09: legibility first) ----------
@@ -275,11 +289,13 @@ void drawRadarA() {
   }
   const char* lname[3] = {"RAIN & CLOUD", "TEMPERATURE", "WIND"};
   { String t = String(wide ? "PUGET SOUND" : "KITSAP") + "  " + DOT + "  " + lname[layer]; int bw = tw(F_LAB, t, 1) + 20;
-    display.fillRect(0, 0, bw, 21, WHT); hline(0, bw, 20); vline(bw - 1, 0, 20);
-    tx(10, 6, t, F_LAB, 'l', 1); }
-  { String t = BTN_BACK "  NEXT MAP"; int bw = tw(F_LAB, t, 1) + 20;
-    display.fillRect(400 - bw, 0, bw, 21, WHT); hline(400 - bw, 400, 20); vline(400 - bw, 0, 20);
-    tx(390, 6, t, F_LAB, 'r', 1); }
+    uint16_t bgc = navInside ? BLK : WHT, fgc = navInside ? WHT : BLK;              // inside the page: black boxes
+    display.fillRect(0, 0, bw, 21, bgc); hline(0, bw, 20); vline(bw - 1, 0, 20);
+    tx(10, 6, t, F_LAB, 'l', 1, fgc);
+    String h = navInside ? navHint() : String(BTN_MENU "  MAPS"); int hw = tw(F_LAB, h, 1) + 20 + (navInside ? 22 : 0);
+    display.fillRect(400 - hw, 0, hw, 21, bgc); hline(400 - hw, 400, 20); vline(400 - hw, 0, 20);
+    if (navInside) udArrows(390 - tw(F_LAB, h, 1) - 22, 7, WHT);
+    tx(390, 6, h, F_LAB, 'r', 1, fgc); }
   int hx = mapX(wide, HOME_LON), hy = mapY(wide, HOME_LAT);
   display.fillCircle(hx, hy, 5, WHT); display.drawCircle(hx, hy, 4, BLK); display.fillCircle(hx, hy, 1, BLK);
   display.fillRect(hx + 7, hy - 9, 32, 11, WHT); tx(hx + 8, hy - 8, "HOME", F_LAB, 'l', 1);
@@ -332,7 +348,9 @@ void drawCalendarA() {
   long todayN = daysFromCivil(y, m, lt.tm_mday);
   if (calSel >= 0) { int sy, sm, sd; civilFromDays(calSel, sy, sm, sd); y = sy; m = sm; }   // a picked day in another month shows that month
   const char* mon[12] = {"January","February","March","April","May","June","July","August","September","October","November","December"};
-  hline(12, 210, 14); hline(226, 388, 14);
+  if (navInside) { display.fillRect(0, 0, 400, 13, BLK); tx(12, 3, "CALENDAR", F_LAB, 'l', 1, WHT);   // inside: a black bar with the keys
+    String h = navHint(); int hw = tw(F_LAB, h, 1); udArrows(388 - hw - 22, 4, WHT); tx(388, 3, h, F_LAB, 'r', 1, WHT); }
+  else { hline(12, 210, 14); hline(226, 388, 14); }
   char mm[4]; snprintf(mm, sizeof mm, "%02d", m);
   tx(10, 18, mm, F_MON);
   tx(388, 18, mon[m - 1], F_T20, 'r'); tx(388, 42, String(y), F_T14M, 'r');
@@ -362,7 +380,8 @@ void drawCalendarA() {
     String t = calSel == today ? String("TODAY") : calSel == today + 1 ? String("TOMORROW") : String(wd[weekdayFromDays(calSel)]) + " " + dd + " " + mo3[mo - 1];
     tx(ex, 130, t, F_LAB, 'l', 1); }
   else tx(ex, 130, "COMING UP", F_LAB, 'l', 1);
-  tx(388, 130, picked ? BTN_BACK "  BACK" : BTN_OK " DAYS", F_LAB, 'r', 1);
+  if (!navInside) { String h = BTN_MENU "  DAYS"; if (tw(F_LAB, h, 1) + tw(F_LAB, picked ? "" : "COMING UP", 1) + 10 > 152) h = BTN_MENU;
+    tx(388, 130, h, F_LAB, 'r', 1); }
   CalItem it[6]; int ni = calItems(picked ? calSel : -1, it, 6);
   if (ni == 0) { tx(ex, 150, picked ? "Nothing that day" : calOk || cfgIcal.length() == 0 ? "Nothing scheduled" : "Loading calendar...", F_T14); return; }
   // each row: day / time line, then the title on up to two lines (legibility first, Mat 2026-12-09).
@@ -452,7 +471,7 @@ void drawTidesA() {
 // ---------- Page manager (hold MENU) ----------
 void drawPageManager() {
   hdrA("PAGES", HINT_MGR_SAVE);
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i], y = 24 + i * 20;
     bool cur = i == mgrCursor;
     if (cur && mgrGrab) display.fillRoundRect(10, y, 272, 19, 3, BLK);
@@ -465,20 +484,21 @@ void drawPageManager() {
   }
   // settings: QR straight into the phone settings page (PIN included), plus the address in text
   vline(292, 26, 256);
-  tx(343, 28, "SETTINGS", F_LAB, 'm', 1);
+  tx(343, 24, "CHANGE", F_LAB, 'm', 1); tx(343, 34, "SETTINGS", F_LAB, 'm', 1);   // wording: Mat, 2026-12-18
   if (WiFi.status() == WL_CONNECTED) {
-    int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 294, 40, 100);
-    tx(343, 44 + qw, "SCAN WITH", F_LAB, 'm', 1);
-    tx(343, 56 + qw, "YOUR PHONE", F_LAB, 'm', 1);
-    tx(343, 74 + qw, slugName(cfgName, true) + ".local", F_BODY, 'm');
-    tx(343, 88 + qw, WiFi.localIP().toString(), F_BODY, 'm');
-    tx(343, 104 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
-    if (battPct >= 0) tx(343, 124 + qw, String("BATTERY ") + battPct + "%", F_LAB, 'm', 1);
+    int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 294, 46, 96);
+    tx(343, 48 + qw, "Scan with your", F_BODY, 'm');
+    tx(343, 60 + qw, "phone's camera", F_BODY, 'm');
+    tx(343, 76 + qw, "Or type:", F_BODY, 'm');
+    tx(343, 88 + qw, fitText(slugName(cfgName, true) + ".local", F_BODY, 100), F_BODY, 'm');
+    tx(343, 100 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+    tx(343, 116 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
+    if (battPct >= 0) tx(343, 136 + qw, String("BATTERY ") + battPct + "%", F_LAB, 'm', 1);
   } else {
-    tx(340, 60, "No WiFi", F_T14, 'm');
+    tx(340, 60, "No Wi-Fi", F_T14, 'm');
   }
   tx(12, 262, mgrGrab ? HINT_MGR_GRAB : HINT_MGR, F_LAB, 'l', 1);
   hline(12, 388, 274);
-  tx(12, 281, "PHONE ON THE SAME WIFI", F_LAB, 'l', 1);
+  tx(12, 281, "PHONE MUST BE ON THE SAME WI-FI", F_LAB, 'l', 1);
   tx(388, 281, HINT_SETUP, F_LAB, 'r', 1);
 }

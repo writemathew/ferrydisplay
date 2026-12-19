@@ -40,6 +40,7 @@ void loadConfig() {
   cfgPin   = p.getString("pin", "");
   cfgNudges = p.getUChar("nudges", 1);
   cfgMapRoute = constrain((int)p.getUChar("maproute", 4), 0, WSF_NROUTES - 1);
+  cfgUpdCh = constrain((int)p.getUChar("updch", 0), 0, 2);
   cfgBday  = p.getString("bday", "");
   cfgBtime = p.getString("btime", "");
   cfgSign  = p.getUChar("sign", 3);
@@ -59,7 +60,7 @@ void saveConfig() {
   p.putString("place", cfgPlace); p.putString("wsdot", cfgWsdot); p.putString("ical", cfgIcal); p.putString("astro", cfgAstro);
   p.putFloat("lat", HOME_LAT); p.putFloat("lon", HOME_LON); p.putUChar("dark", cfgDark);
   p.putString("bday", cfgBday); p.putString("btime", cfgBtime); p.putUChar("sign", cfgSign); p.putUChar("voice", cfgVoice);
-  p.putUChar("nudges", cfgNudges); p.putUChar("maproute", cfgMapRoute); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
+  p.putUChar("nudges", cfgNudges); p.putUChar("maproute", cfgMapRoute); p.putUChar("updch", cfgUpdCh); p.putUChar("blday", cfgBlDay); p.putUChar("blnight", cfgBlNight); p.putUChar("blmode", cfgBlMode);
   p.putUChar("blwake", cfgBlWake); p.putUChar("blsleep", cfgBlSleep);
   p.putString("blfrom", cfgBlFrom); p.putString("blto", cfgBlTo); p.putString("slfrom", cfgSlFrom); p.putString("slto", cfgSlTo);
   p.end();
@@ -115,18 +116,71 @@ String wifiQR(const String& ssid, const String& pass) {   // WIFI:...; format; e
   return String("WIFI:T:WPA;S:") + esc(ssid) + ";P:" + esc(pass) + ";;";
 }
 
+
+// ---------- splash and welcome (mockups, Mat 2026-12-18: a fast splash, then a setup walkthrough) ----------
+// A ferry seen side-on, s = scale (1 = 150 px long), in colour c on background bg.
+void ferryIconA(int cx, int cy, float s, uint16_t c, uint16_t bg) {
+  int L = 150 * s, H = 20 * s, x0 = cx - L / 2, y0 = cy;
+  display.fillTriangle(x0, y0, x0 + L, y0, x0 + L - 12 * s, y0 + H, c);          // hull, raked at both ends
+  display.fillTriangle(x0, y0, x0 + 12 * s, y0 + H, x0 + L - 12 * s, y0 + H, c);
+  display.fillRect(x0 + 18 * s, y0 - 14 * s, L - 36 * s, 14 * s, c);             // car deck
+  display.fillRect(x0 + 32 * s, y0 - 28 * s, L - 64 * s, 14 * s, c);             // passenger deck
+  for (int i = 0; i < 7; i++) display.fillRect(x0 + 38 * s + i * 11 * s, y0 - 24 * s, 6 * s, 5 * s, bg);   // windows
+  display.fillRect(cx - 14 * s, y0 - 40 * s, 28 * s, 12 * s, c);                  // wheelhouse
+  display.fillRect(cx - 3 * s, y0 - 52 * s, 6 * s, 12 * s, c);                    // stack
+  for (int k = 0; k < 3; k++)                                                      // water
+    for (int x = x0 - 20; x < x0 + L + 20; x++) display.drawPixel(x, y0 + H + 8 * s + k * 7 * s + 2.5f * sinf((x + k * 9) * 0.12f), c);
+}
+// The Wi-Fi warning, drawn over whatever page is showing (2026-12-18)
+void drawWifiWarnA() {
+  int x = 60, y = 88, w = 280, h = 116;
+  display.fillRect(x - 3, y - 3, w + 6, h + 6, WHT);
+  display.drawRect(x, y, w, h, BLK); display.drawRect(x + 1, y + 1, w - 2, h - 2, BLK); display.drawRect(x + 2, y + 2, w - 4, h - 4, BLK);
+  wifiIconA(x + 16, y + 17, false, BLK);
+  tx(x + 42, y + 12, "Wi-Fi is down", F_T20);
+  struct tm lt; localtime_r((time_t*)&wifiLostAt, &lt); int h12 = lt.tm_hour % 12 ? lt.tm_hour % 12 : 12;
+  char tb[24]; snprintf(tb, sizeof tb, "%d:%02d %s", h12, lt.tm_min, lt.tm_hour < 12 ? "AM" : "PM");
+  tx(x + 16, y + 46, wifiEverUp && wifiLostAt ? String("Showing what it had at ") + tb + "." : String("No data yet: it hasn't connected."), F_BODY);
+  tx(x + 16, y + 60, "It reconnects by itself, and this", F_BODY);
+  tx(x + 16, y + 74, "goes away when it's back.", F_BODY);
+  tx(x + w - 14, y + h - 18, "ANY BUTTON  DISMISS", F_LAB, 'r', 1);
+}
+void drawSplashA() {
+  ferryIconA(200, 118, 1.0f, BLK, WHT);
+  tx(200, 172, "Next Boat", F_T30, 'm');
+  tx(200, 212, String("FERRIES  ") + DOT + "  WEATHER  " + DOT + "  YOUR DAY", F_LAB, 'm', 1);
+  tx(200, 280, String("VERSION ") + FW_VERSION, F_LAB, 'm', 1);
+}
+void drawWelcomeA() {
+  hdrA(String("NEXT BOAT  ") + DOT + "  WELCOME", "STEP 1 OF 3");
+  tx(12, 30, "Hello.", F_T30);
+  ferryIconA(320, 66, 0.45f, BLK, WHT);
+  tx(12, 76, "This device shows the next ferry,", F_T14);
+  tx(12, 94, "the weather and your day at a glance.", F_T14);
+  hline(12, 388, 122);
+  tx(12, 132, "SETUP TAKES ABOUT 3 MINUTES. YOU'LL NEED:", F_LAB, 'l', 1);
+  const char* need[3] = {"Your phone", "Your Wi-Fi password (2.4 GHz Wi-Fi)", "A free WSDOT ferry key (setup links to it)"};
+  for (int i = 0; i < 3; i++) { display.fillRect(16, 156 + i * 24, 6, 6, BLK); tx(30, 150 + i * 24, need[i], F_T14); }
+  hline(12, 388, 272);
+  tx(12, 280, BTN_BACK "  LATER", F_LAB, 'l', 1);
+  tx(388, 280, BTN_OK "  START", F_LAB, 'r', 1);
+}
+
 // ---------- display screens ----------
 void drawSetupScreen() {
-  hdrA(String("NEXT BOAT  ") + DOT + "  SETUP", nowStr());
+  hdrA(String("NEXT BOAT  ") + DOT + "  SETUP", "STEP 2 OF 3");
   drawQR(wifiQR(setupSsid, setupPass), 8, 28, 172);
   int x = 196;
-  tx(x, 34, String("1  ") + DOT + "  SCAN WITH YOUR CAMERA", F_LAB, 'l', 1);
-  tx(x, 50, fitText(String("Join ") + setupSsid, F_T17, 192), F_T17);
-  { int w = tx(x, 76, "Password", F_BODY); tx(x + w + 8, 74, setupPass, F_T14M); }
-  hline(x, 388, 102);
-  tx(x, 112, String("2  ") + DOT + "  SETUP OPENS ON ITS OWN", F_LAB, 'l', 1);
-  tx(x, 128, "If it doesn't, open a browser", F_BODY);
-  { int w = tx(x, 142, "and go to", F_BODY); tx(x + w + 6, 140, "192.168.4.1", F_T14M); }
+  // wording: Mat, 2026-12-18
+  tx(x, 30, String("1  ") + DOT + "  CONNECT YOUR PHONE", F_LAB, 'l', 1);
+  tx(x, 44, "Scan with your phone's camera", F_BODY);
+  tx(x, 56, "to connect, or join this Wi-Fi:", F_BODY);
+  tx(x, 70, fitText(setupSsid, F_T17, 192), F_T17);
+  { int w = tx(x, 92, "Password", F_BODY); tx(x + w + 8, 90, setupPass, F_T14M); }
+  hline(x, 388, 110);
+  tx(x, 118, String("2  ") + DOT + "  SETUP OPENS ON YOUR PHONE", F_LAB, 'l', 0);
+  tx(x, 132, "If it doesn't, open a browser", F_BODY);
+  { int w = tx(x, 146, "and go to", F_BODY); tx(x + w + 6, 144, "192.168.4.1", F_T14M); }
   if (setupMsg.length()) {
     hline(x, 388, 168);
     // wrap the status message over up to 4 lines
@@ -146,7 +200,7 @@ void drawSetupScreen() {
 bool doneKeyOk = false, doneGeoOk = false;
 void drawDoneScreen() {
   String nm = cfgName; nm.toUpperCase();
-  hdrA(nm + "  " + DOT + "  CONNECTED", nowStr());
+  hdrA(nm + "  " + DOT + "  CONNECTED", "STEP 3 OF 3");
   tx(14, 40, "All set.", F_T30);
   const char* mark[2] = {"-", "OK"};
   int y = 92;
@@ -156,11 +210,18 @@ void drawDoneScreen() {
   row(doneGeoOk, doneGeoOk ? String("Weather for ") + cfgPlace : String("Town not found, using last"));
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
   (void)mark;
+  if (KEY_PREV >= 0) {                                               // the buttons, once (Mat, 2026-12-18)
+    hline(14, 220, 196); tx(14, 204, "THE BUTTONS", F_LAB, 'l', 1);
+    tx(14, 218, "UP / DOWN   change page", F_BODY); tx(14, 232, BTN_MENU "   go into a page", F_BODY); tx(14, 246, BTN_BACK "   back out, then home", F_BODY);
+  }
   String host = slugName(cfgName, true) + ".local";
-  int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 236, 30, 150);
-  tx(236 + qw / 2, 34 + qw, "SETTINGS LATER", F_LAB, 'm', 1);
-  tx(236 + qw / 2, 48 + qw, host + "  " + DOT + "  PIN " + cfgPin, F_BODY, 'm');
-  tx(236 + qw / 2, 62 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+  int qw = drawQR(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 244, 28, 132);
+  int cx = 244 + qw / 2;                                             // wording: Mat, 2026-12-18
+  tx(cx, 32 + qw, "TO CHANGE SETTINGS", F_LAB, 'm', 1);
+  tx(cx, 46 + qw, "later, scan this or go to", F_BODY, 'm');
+  tx(cx, 58 + qw, host, F_BODY, 'm');
+  tx(cx, 70 + qw, String("or ") + WiFi.localIP().toString(), F_BODY, 'm');
+  tx(cx, 84 + qw, String("PIN ") + cfgPin, F_T14M, 'm');
   hline(12, 388, 272);
   tx(12, 280, "STARTING IN 30 S", F_LAB, 'l', 1);
   tx(388, 280, BTN_OK "  GO NOW", F_LAB, 'r', 1);
@@ -203,7 +264,20 @@ input[type=text],input[type=password],input[type=url]{box-sizing:border-box;widt
 .row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #e2e2e2}.row span{flex:1}
 .note{font-size:13px;color:#555;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:26px;background:#111;color:#fff;font-size:16px;font-weight:600;margin-top:24px}
 .chips label{display:inline-block;margin:4px 6px 4px 0}a{color:#0b5e6b}.ok{color:#0b5e6b}.bad{color:#9b1c1c}
+.pw{position:relative;margin-top:6px}.pw input{padding-right:54px!important}
+.pw button.eye{position:absolute;right:3px;top:3px;width:44px;height:40px;margin:0;padding:0;border-radius:6px;background:none;color:#111;display:flex;align-items:center;justify-content:center}
+.pw button.eye svg{width:24px;height:24px}.pw button.eye .off{display:none}.pw.show button.eye .on{display:none}.pw.show button.eye .off{display:block}
 </style>)";
+
+// A password box with an eye button that shows or hides what's typed (Mat, 2026-12-12).
+String pwField(const char* name, const String& placeholder) {
+  return String("<div class=pw><input type=password name=") + name + " autocomplete=off autocapitalize=off spellcheck=false placeholder=\"" + htmlEsc(placeholder) + "\">"
+    "<button type=button class=eye aria-label=\"Show password\" onclick=\"var w=this.parentNode,i=w.firstChild,s=i.type=='password';"
+    "i.type=s?'text':'password';w.classList.toggle('show',s);this.setAttribute('aria-label',s?'Hide password':'Show password')\">"
+    "<svg class=on viewBox=\"0 0 24 24\" fill=none stroke=currentColor stroke-width=2><path d=\"M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\" /></svg>"
+    "<svg class=off viewBox=\"0 0 24 24\" fill=none stroke=currentColor stroke-width=2><path d=\"M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\" /><path d=\"M3 3l18 18\"/></svg>"
+    "</button></div>";
+}
 
 String pageHead(const String& right) {
   return String("<!doctype html><html lang=en><head><meta charset=utf-8><title>Next Boat</title>") + FPSTR(CSS) +
@@ -225,7 +299,7 @@ String settingsForm(bool setupMode) {
          "</span><small>" + (scanRssi[i] > -60 ? "Strong" : scanRssi[i] > -75 ? "OK" : "Weak") + "</small></label>";
   }
   h += "<label class=row><input type=radio name=ssid value=\"\"" + String(nScan == 0 ? " checked" : "") + "><span>Other: <input type=text name=ssid2 placeholder=\"Network name\" style=\"height:36px\"></span></label>";
-  h += "<label>Password<input type=password name=pass placeholder=\"" + String(cfgPass.length() ? "Leave blank to keep the saved one" : "") + "\"></label>";
+  h += "<label>Password" + pwField("pass", cfgPass.length() ? "Leave blank to keep the saved one" : "") + "</label>";
   h += "<div class=note>Only 2.4 GHz networks work. If yours is missing, check your router has 2.4 GHz turned on.</div>";
   h += "<h2>TOWN OR ZIP</h2><label><input type=text name=place value=\"" + htmlEsc(cfgPlace) + "\"></label>";
   h += "<h2>WSDOT FERRY KEY</h2><label><input type=text name=wsdot autocomplete=off placeholder=\"" + masked(cfgWsdot) + "\"></label>";
@@ -264,7 +338,7 @@ String settingsForm(bool setupMode) {
   }
 #endif
   h += "<h2>SHOW THESE PAGES</h2>";
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i];
     h += "<label class=row><input type=checkbox name=pg" + String(pg) + (pageOn(pg) ? " checked" : "") + "><span>" + PAGES[pg].name +
          (PAGES[pg].legacy ? " <small>(older page)</small>" : "") + "</span></label>";
@@ -277,10 +351,18 @@ String settingsForm(bool setupMode) {
   h += "<label>Map opens on<select name=maproute>";                 // the ferry map's home route (2026-12-09)
   for (int i = 0; i < WSF_NROUTES; i++) h += "<option value=" + String(i) + (i == cfgMapRoute ? " selected" : "") + ">" + WSF_ROUTES[i].title + "</option>";
   h += "</select></label><div class=note>On the display, " BTN_OK " steps through the other routes.</div>";
+  if (!setupMode) {                                                  // update check (2026-12-19)
+    const char* chs[] = {"Stable releases", "Test builds too (beta)", "Off"};
+    h += "<h2>UPDATES</h2><label>Look for new firmware<select name=updch>";
+    for (int i = 0; i < 3; i++) h += "<option value=" + String(i) + (i == cfgUpdCh ? " selected" : "") + ">" + chs[i] + "</option>";
+    h += "</select></label><div class=note>Once a day. When there's a new version, the display asks before installing.</div>";
+  }
   h += "<button>" + String(setupMode ? "Save and connect" : "Save") + "</button></form>";
   if (!setupMode) {
-    h += "<h2 id=fw>FIRMWARE</h2><div class=note>Version " FW_VERSION ". Download the newest <b>.bin</b> from the project's GitHub Releases page, then upload it here. "
-         "If the new version fails to start, the display goes back to this one by itself.</div>"
+    h += "<h2 id=fw>FIRMWARE</h2><div class=note>Version " FW_VERSION ". Update check: " + htmlEsc(updStatus) + ".</div>"
+         "<form method=post action=/updcheck><input type=hidden name=pin value=" + cfgPin + "><button>Check now</button></form>";
+    if (updAvail) h += "<form method=post action=/updinstall><input type=hidden name=pin value=" + cfgPin + "><button>Install " + htmlEsc(updLatest) + "</button></form>";
+    h += "<div class=note>Or upload a <b>.bin</b> by hand. If a new version fails to start, the display goes back to this one by itself.</div>"
          "<form method=post action=\"/update?pin=" + cfgPin + "\" enctype=multipart/form-data><label><input type=file name=fw accept=.bin></label>"
          "<button>Upload and install</button></form>"
          "<h2>RESET</h2><form method=post action=/reset><input type=hidden name=pin value=" + cfgPin + ">"
@@ -333,6 +415,7 @@ void handleSave() {
   uint16_t mask = 0;
   for (int i = 0; i < NPG; i++) if (server.hasArg("pg" + String(i))) mask |= 1 << i;
   if (mask) pgMask = mask;
+  if (server.hasArg("updch")) { uint8_t c = constrain((int)server.arg("updch").toInt(), 0, 2); if (c != cfgUpdCh) { cfgUpdCh = c; updAvail = false; updCheckReq = true; } }
   if (server.hasArg("maproute")) { cfgMapRoute = constrain((int)server.arg("maproute").toInt(), 0, WSF_NROUTES - 1); fView = cfgMapRoute; }
   if (server.hasArg("route")) routeSel = constrain((int)server.arg("route").toInt(), 0, NROUTES - 1);
   if (server.hasArg("dark")) cfgDark = server.arg("dark").toInt() ? 1 : 0;
@@ -408,6 +491,13 @@ void handleUpdateDone() {
   delay(800);
   if (ok) ESP.restart(); else drawNow(true);
 }
+void handleUpdCheck() {
+  if (!pinOk()) { sendPinPage(""); return; }
+  bool install = server.uri() == "/updinstall";
+  if (install) updInstallReq = true; else updCheckReq = true;
+  server.send(200, "text/html", pageHead(htmlEsc(cfgName)) + (install ? String("<h1>Installing</h1><p>The display downloads the update, checks it, then restarts. Keep it plugged in.</p>")
+                                                                     : String("<meta http-equiv=refresh content=\"8;url=/#fw\"><h1>Checking</h1><p>Back to settings in a few seconds.</p>")) + "</main></body></html>");
+}
 void captiveRedirect() {
   server.sendHeader("Location", "http://192.168.4.1/", true);
   server.send(302, "text/plain", "");
@@ -419,6 +509,7 @@ void startServer() {
   server.on("/save", HTTP_POST, handleSave);
   server.on("/reset", HTTP_POST, handleReset);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  server.on("/updcheck", HTTP_POST, handleUpdCheck); server.on("/updinstall", HTTP_POST, handleUpdCheck);
   // phones probe these to detect a sign-in page; answering with a redirect makes the setup page pop up
   server.on("/generate_204", captiveRedirect); server.on("/hotspot-detect.html", captiveRedirect);
   server.on("/connecttest.txt", captiveRedirect); server.on("/ncsi.txt", captiveRedirect);
@@ -452,8 +543,22 @@ String makeApPass() {
   return String(words[esp_random() % 8]) + "-" + String(1000 + esp_random() % 9000);
 }
 // Runs until setup succeeds (restarts), EXIT is pressed (returns false) or 15 minutes pass (restarts).
+// First start, no Wi-Fi saved: the welcome screen. OK / right half = start setup, EXIT / left half = later (the pages,
+// without Wi-Fi). Returns true to start setup. (Mat, 2026-12-18)
+bool runWelcome() {
+  noWifiIcon = true;
+  render(drawWelcomeA, false, true);
+  uint32_t t0 = millis();
+  while (millis() - t0 < SETUP_TIMEOUT_MS) {
+    if (okPressed()) { delay(30); while (okPressed()) delay(5); noWifiIcon = false; return true; }
+    if (cancelPressed()) { delay(30); while (cancelPressed()) delay(5); noWifiIcon = false; return false; }
+    delay(10);
+  }
+  return false;
+}
+
 bool runSetup(const String& reason) {
-  inSetup = true; setupMsg = reason;
+  inSetup = true; setupMsg = reason; noWifiIcon = true;
   WiFi.disconnect(true); delay(100);
   WiFi.mode(WIFI_AP_STA);
   scanWifi();
@@ -470,8 +575,10 @@ bool runSetup(const String& reason) {
     if (cancelPressed()) {
       delay(30); while (cancelPressed()) delay(5);
       dns.stop(); WiFi.softAPdisconnect(true); inSetup = false;
-      if (cfgSsid.length()) { WiFi.mode(WIFI_STA); connectWifi(); return false; }
-      t0 = millis(); continue;                       // nothing to fall back to: stay in setup
+      WiFi.mode(WIFI_STA);
+      noWifiIcon = false;
+      if (cfgSsid.length()) connectWifiWait(10000);  // the rest happens in the background (wifiMonitor)
+      return false;                                  // no Wi-Fi saved yet: the pages, without Wi-Fi (Mat, 2026-12-18)
     }
     if (pendingJoin) {
       pendingJoin = false;

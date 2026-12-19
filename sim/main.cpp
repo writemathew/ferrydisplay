@@ -26,6 +26,7 @@ int main(){
   const char* vn[]={"Chimacum","Tacoma","Tacoma","Chimacum","Tacoma","Chimacum","Tacoma"};
   for(int i=0;i<7;i++){ schedA[i].time=tm_[i]; schedA[i].vessel=vn[i]; schedA[i].cars=i==0?42:i==1?118:-1; schedA[i].cancelled=i==3;
     schedB[i]=schedA[i]; schedB[i].cars=60+i*9; }
+  prevA.time="2026-11-30T17:15:00"; prevA.vessel="Tacoma"; prevA.cars=-1; prevB.time="2026-11-30T17:20:00"; prevB.vessel="Chimacum"; prevB.cars=-1;
   nSchedA=nSchedB=7; schedOk=dataOk=true; for(int i=0;i<3;i++){fromSea[i]=schedA[i];fromBbi[i]=schedB[i];} nSea=nBbi=3;
   wx.nowTime="2026-11-30T17:00"; wx.temp=44.6f; wx.feels=40.2f; wx.wind=9; wx.windDir=200; wx.humidity=82; wx.pressHpa=1011; wx.pressTrend=-2.1f;
   wx.code=61; wx.hi=47; wx.lo=39; wx.rainToday=0.18f; wx.nH=12;
@@ -63,7 +64,7 @@ int main(){
 #if !BOARD_NATIVE
   { // e-paper catch-up (2026-12-09)
     fcView=1; shot("e_forecast3",drawWeatherA); fcView=0;
-    long dsel=daysFromCivil(2026,11,30); calSel=dsel+1; shot("e_cal_day",drawCalendarA); calSel=-1;
+    long dsel=daysFromCivil(2026,11,30); calSel=dsel+1; shot("e_cal_day",drawCalendarA); navInside=true; page=4; shot("i_cal_day",drawCalendarA); page=10; quoteSwapDay=-1; shot("i_quote",drawQuote); navInside=false; page=0; calSel=-1;
     { // ferry: boats everywhere, departures, route views, names, a card
       VBoat sb[]={{"ed-king",47.813445f,-122.385797f,107.0f,-1,"",true,"Puyallup"},{"ed-king",47.804878f,-122.454267f,294.0f,6,"6:21",false,"Spokane"},
         {"sea-bi",47.6075f,-122.4300f,290,-1,"",false,"Chimacum"},{"sea-bi",47.6110f,-122.4650f,100,7,"6:09",false,"Tacoma"},{"sea-bi",47.6230f,-122.5080f,250,-1,"",true,"Wenatchee"},
@@ -81,8 +82,27 @@ int main(){
       for(int i=0;i<7;i++){ fView=rv[i]; shot(rn[i],drawFerryB); }
       fView=4; boatCard=0; shot("e_card_tacoma",drawFerryB); boatCard=20; shot("e_card_tillikum",drawFerryB); boatCard=-1;
       cfgDark=0; fView=3; shot("e_route_edking_light",drawFerryB); fView=4; cfgDark=1;
+      noWifiIcon=true; shot("w_splash",drawSplashA); shot("w_welcome",drawWelcomeA); noWifiIcon=false;
+      wifiUpUI=false; wifiLostAt=sim_now-900; shot("w_wifi_off",drawWeatherA); shot("w_wifi_warn",[](){ drawFerryB(); drawWifiWarnA(); }); wifiUpUI=true;
+      updAvail=true; updLatest="1.12.0"; shot("w_update",[](){ drawFerryB(); drawUpdPromptA(); }); updAvail=false;
+      { const char* t[][2]={{"1.12.0","1.11.0-beta.5"},{"1.11.0","1.11.0-beta.5"},{"1.11.0-beta.10","1.11.0-beta.9"},{"1.11.0-beta.5","1.11.0"},{"1.11.0","1.11.0"},{"1.9.2","1.10.0"},{"2.0.0-rc.1","2.0.0-beta.3"}};
+        for (auto& x: t) printf("verCmp %s %s = %d\n", x[0], x[1], verCmp(x[0], x[1])); }
       const char* mn[6]={"e_map_rain","e_map_temp","e_map_wind","e_map_rain_wide","e_map_temp_wide","e_map_wind_wide"};
       for(int k=0;k<6;k++){ rainZoom=k/3; rainLayer=k%3; shot(mn[k],drawRadarA); } rainZoom=0; rainLayer=0;
+      // inside a page (2026-12-14): black header with the keys
+      navInside=true; page=0; fView=3; shot("i_ferry_route",drawFerryB); fView=4; shot("i_ferry",drawFerryB);
+      boatCard=0; shot("i_card",drawFerryB); boatCard=-1;
+      page=1; shot("i_sailings",drawScheduleA); page=2; fcView=1; shot("i_forecast3",drawWeatherA); fcView=0;
+      page=3; rainLayer=1; shot("i_map_temp",drawRadarA); rainLayer=0; page=5; shot("i_today",drawHoroscopeA);
+      // every inside view, for the tour
+      { int rv[]={4,5,6,7,0,1,2,3}; const char* rn[]={"seabi","seabr","fvs","pdtal","anasj","ptcou","mukcl","edking"};
+        page=0; for(int i=0;i<8;i++){ fView=rv[i]; shot((String("i_r_")+rn[i]).c_str(),drawFerryB); } fView=4;
+        const char* mn2[6]={"i_m_rain","i_m_temp","i_m_wind","i_m_rainwide","i_m_tempwide","i_m_windwide"};
+        page=3; for(int k=0;k<6;k++){ rainZoom=k/3; rainLayer=k%3; shot(mn2[k],drawRadarA); } rainZoom=0; rainLayer=0;
+        page=2; fcView=0; shot("i_weather",drawWeatherA);
+        page=4; long t0=nowWall()/86400L; for(int d=0;d<4;d++){ calSel=t0+d; shot((String("i_cal_")+d).c_str(),drawCalendarA); } calSel=-1;
+        page=5; for(int v=0;v<4;v++){ voiceBumpDay=localDayNumber(); voiceBump=v; shot((String("i_today_")+v).c_str(),drawHoroscopeA); } voiceBump=0; }
+      page=0; navInside=false;
     }
     { time_t keep=sim_now; struct tm t3={}; t3.tm_year=126;t3.tm_mon=11;t3.tm_mday=10;t3.tm_hour=9; sim_now=mktime(&t3); nudgeDay=-1; long keepN=nCal; nCal=0; shot("e_cal_little",drawCalendarA); calSel=daysFromCivil(2026,12,11); shot("e_cal_little_day",drawCalendarA); calSel=-1; sim_now=keep; nudgeDay=-1; nCal=keepN; }
   }
@@ -126,14 +146,18 @@ int main(){
     page=3; rainZoom=1; nativeDraw(3); display.savePPM(OUT_PREFIX "n_rain_wide.ppm"); rainZoom=0;
     for(int L=1;L<5;L++){ rainLayer=L; nativeDraw(3); display.savePPM((String(OUT_PREFIX "n_layer")+L+".ppm").c_str()); } rainLayer=0;
     managerOn=true; mgrCursor=2; render(drawPageManager,false,true); display.savePPM(OUT_PREFIX "n_mgr.ppm"); managerOn=false; page=0;
-    setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; inSetup=true; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup.ppm");
+    setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; inSetup=true; noWifiIcon=true; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup.ppm");
     setupMsg="Couldn't join Gilmore House. Check the password, then save again on your phone."; render(drawSetupScreen,false,true); display.savePPM(OUT_PREFIX "n_setup_err.ppm");
-    doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm"); inSetup=false; cfgIcal=""; }
+    doneKeyOk=true; doneGeoOk=false; render(drawDoneScreen,false,true); display.savePPM(OUT_PREFIX "n_done.ppm");
+    render(drawSplashA,false,true); display.savePPM(OUT_PREFIX "n_splash.ppm");
+    inSetup=false; wifiUpUI=false; wifiLostAt=sim_now-900; page=2; nativeDraw(2); display.savePPM(OUT_PREFIX "n_wifi_off.ppm");
+    wifiWarnOn=true; page=0; nativeDraw(0); display.savePPM(OUT_PREFIX "n_wifi_warn.ppm"); wifiWarnOn=false;
+    updAvail=true; updLatest="1.12.0"; nativeDraw(0); display.savePPM(OUT_PREFIX "n_update.ppm"); updAvail=false; wifiUpUI=true; inSetup=true; render(drawWelcomeA,false,true); display.savePPM(OUT_PREFIX "n_welcome.ppm"); inSetup=false; cfgIcal=""; }
 #endif
   cfgDark=0; shot("1b_ferry_light",drawFerryB); cfgDark=1;
-  setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; shot("9_setup",drawSetupScreen);
+  setupSsid="NextBoat-Kitchen"; setupPass="tide-4821"; setupMsg=""; noWifiIcon=true; shot("9_setup",drawSetupScreen);
   setupMsg="Couldn't join Gilmore House. Check the password, then save again on your phone."; shot("9b_setup_err",drawSetupScreen);
-  doneKeyOk=true; doneGeoOk=true; shot("9c_done",drawDoneScreen);
+  doneKeyOk=true; doneGeoOk=true; shot("9c_done",drawDoneScreen); noWifiIcon=false;
   scanWifi(); inSetup=true; FILE*f=fopen(OUT_PREFIX "setup_page.html","w"); fputs(settingsForm(true).c_str(),f); fclose(f);
   inSetup=false; f=fopen(OUT_PREFIX "settings_page.html","w"); fputs(settingsForm(false).c_str(),f); fclose(f);
   // save handler test

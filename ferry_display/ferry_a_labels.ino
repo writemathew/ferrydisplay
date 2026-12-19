@@ -66,9 +66,9 @@ String fitLab(const String& s, int w) { if (tw(F_LAB, s, 1) <= w) return s; Stri
 static String upperS(const String& s) { String u = s; u.toUpperCase(); return u; }
 
 // Hint chip, bottom left of the map
+String ferryHintText() { return navInside ? String("") : String(BTN_MENU "  ROUTES & BOATS"); }   // inside: the header shows the keys
 static void ferryHintE(uint16_t fg, uint16_t bg) {
-  String h = String(BTN_OK "  NEXT ROUTE   ") + DOT + "   " + BTN_BACK "  BOATS";
-  eChip(12, 206, h, 'l', fg, bg);
+  String h = ferryHintText(); if (h.length()) eChip(12, 206, h, 'l', fg, bg);
 }
 
 #endif

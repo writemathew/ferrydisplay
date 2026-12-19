@@ -24,13 +24,45 @@ static String dateStr() { struct tm lt; if (!getLocalTime(&lt, 50)) return ""; c
 static String hm12(int mins) { mins = ((mins % 1440) + 1440) % 1440; int h = mins / 60, m = mins % 60; char b[12]; snprintf(b, sizeof b, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM"); return b; }
 static String hm12t(time_t t) { struct tm lt; localtime_r(&t, &lt); return hm12(lt.tm_hour * 60 + lt.tm_min); }
 
+// Wi-Fi icon about 22 x 17, x = left edge, y = top; crossed out when down (2026-12-18)
+static void wifiIconN(float x, float y, bool up, uint16_t c) {
+  float cx = x + 11, cy = y + 16;
+  for (int k = 0; k < 3; k++) { float r = 5 + k * 5.5f; float px = 0, py = 0;
+    for (int a = -48; a <= 48; a += 6) { float t = a * 0.01745f, qx = cx + sinf(t) * r, qy = cy - cosf(t) * r; if (a > -48) NC.line(px, py, qx, qy, 2.0f, c); px = qx; py = qy; } }
+  NC.disc(cx, cy - 1, 2.2f, c);
+  if (!up) NC.line(x, y, x + 22, y + 18, 2.4f, c);
+}
+static void drawWifiWarnN() {                                      // over any page; tap anywhere to dismiss
+  int x = 190, y = 130, w = 420, h = 178;
+  NC.rrect(x - 2, y - 2, w + 4, h + 4, 14, C_LATE); NC.rrect(x, y, w, h, 12, C_CHIP);
+  wifiIconN(x + 26, y + 26, false, C_LATE);
+  NC.text(x + 62, y + 44, "Wi-Fi is down", NF_S24, C_TEXT);
+  struct tm lt; localtime_r((time_t*)&wifiLostAt, &lt);
+  NC.text(x + 26, y + 84, wifiEverUp && wifiLostAt ? String("Showing what it had at ") + hm12(lt.tm_hour * 60 + lt.tm_min) + "." : String("No data yet: it hasn\xE2\x80\x99t connected."), NF_R16, C_SOFT);
+  NC.text(x + 26, y + 108, "It reconnects by itself, and this goes away when it\xE2\x80\x99s back.", NF_R13, C_DIM);
+  NC.text(x + w - 22, y + h - 20, "TAP TO DISMISS", NF_L12, C_DIM, 'r', 1);
+}
+static void drawUpdPromptN() {                                     // over any page: Install / Later
+  int x = 190, y = 116, w = 420, h = 222;
+  hit(0, 0, 800, 480, HA_UPDGO + 1);                                 // anywhere else = later
+  NC.rrect(x - 2, y - 2, w + 4, h + 4, 14, C_ACCENT); NC.rrect(x, y, w, h, 12, C_CHIP);
+  NC.text(x + 26, y + 44, "Update available", NF_S24, C_TEXT);
+  NC.text(x + 26, y + 78, String("Version ") + updLatest, NF_M18, C_ACCENT);
+  NC.text(x + 26, y + 104, String("This display has ") + FW_VERSION + ".", NF_R13, C_DIM);
+  NC.text(x + 26, y + 122, "Keep it plugged in. Settings stay.", NF_R13, C_DIM);
+  NC.rrect(x + 26, y + 146, 170, 48, 24, C_ACCENT); NC.text(x + 111, y + 177, "Install", NF_S17, C_BG, 'm');
+  NC.rrectLine(x + w - 196, y + 146, 170, 48, 24, C_RULE, C_CHIP); NC.text(x + w - 111, y + 177, "Later", NF_S17, C_TEXT, 'm');
+  hit(x + 26, y + 146, 170, 48, HA_UPDGO);
+  hit(x + w - 196, y + 146, 170, 48, HA_UPDGO + 1);
+}
 static void header(const String& left) {
   const bool withDate = true;
   NC.fill(0, 0, 800, HDR_H, C_BG); NC.hline(0, 800, HDR_H - 1, C_RULE);
   NC.text(20, 26, left, NF_S14, C_TEXT, 'l', 2);
   String t = nowStr();
   int w = NC.text(780, 26, t, NF_S14, C_TEXT, 'r', 1);
-  if (withDate) NC.text(780 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1);
+  int dw = withDate ? NC.text(780 - w - 8, 26, dateStr() + " \xC2\xB7", NF_S14, C_DIM, 'r', 1) : 0;
+  if (!noWifiIcon) wifiIconN(780 - w - 8 - dw - 32, 12, wifiUpUI, wifiUpUI ? C_DIM : C_LATE);
 }
 static const char* TAB_NAME[NPG] = {"FERRY", "SAILINGS", "FORECAST", "WEATHER",   // Mat 2026-12-08: Weather -> Forecast, Rain -> Weather (map + layers)
                                       "CALENDAR", "TODAY", "TIDES", "SKY", "WEEK", "DETAIL", "QUOTE"};
@@ -248,27 +280,54 @@ static void drawFerryN() {
 }
 
 // ---------- sailings ----------
+// Four-ferry layout (Mat 2026-12-18, option A): per direction, the one that just left (dim), the next one big
+// with its countdown and car spaces, then the two after. Replaces the 7-row table; rollback = git 1.11.0-beta.4.
+static String carsTxt(const Sailing& s) { return s.cancelled ? String("CXL") : s.cars < 0 ? String("\xE2\x80\x93") : String(s.cars); }
 static void drawSailingsN() {
   const RouteDef& R = ROUTES[routeSel];
   header(String("SAILINGS  \xC2\xB7  ") + upper(R.title));
-  NC.vline(400, HDR_H, 380, C_RULE);
+  NC.vline(400, HDR_H, 340, C_RULE);
+  long now = nowMinutes();
   for (int c = 0; c < 2; c++) {
-    int x0 = c ? 414 : 14; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
+    int x0 = c ? 414 : 14, x1 = x0 + 372; Sailing* s = c ? schedA : schedB; int n = c ? nSchedA : nSchedB;   // left: to R.a, right: to R.b
+    const Sailing& pv = c ? prevA : prevB;
     label(x0 + 10, 62, upper(String("To ") + (c ? R.b : R.a)));
-    labelC(x0 + 362, 62, "CAR SPACES", C_DIM, 'r');
-    if (n == 0) { NC.text(x0 + 10, 110, schedOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
-    bool prevPM = false;
-    for (int i = 0; i < n && i < 7; i++) {
-      int y = 70 + i * 43;
-      if (i == 0) NC.rrect(x0, y, 372, 40, 7, C_SEL);
-      bool pm = isPM(s[i].time); String t = (i == 0 || pm != prevPM) ? hmAP(s[i].time) : hm(s[i].time); prevPM = pm;
-      uint16_t tc = s[i].cancelled ? C_FAINT : C_TEXT;
-      int w = NC.text(x0 + 10, y + 29, t, i == 0 ? NF_S24 : NF_D20, tc);
-      if (s[i].cancelled) NC.fill(x0 + 10, y + 20, w, 2, C_FAINT);
-      String v = s[i].vessel; v.toUpperCase();
-      NC.text(x0 + 130, y + 26, v, NF_L12, s[i].cancelled ? C_FAINT : C_DIM, 'l', 1);
-      NC.text(x0 + 362, y + 27, s[i].cancelled ? String("CXL") : s[i].cars < 0 ? String("\xE2\x80\x93") : String(s[i].cars), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
+    if (pv.time.length()) {                                        // just left
+      int w = NC.text(x0 + 10, 92, String("LEFT ") + hm(pv.time), NF_S14, C_FAINT, 'l', 1);
+      String v = pv.vessel; v.toUpperCase(); NC.text(x0 + 22 + w, 92, v, NF_L12, C_FAINT, 'l', 1);
+      long ago = now >= 0 ? now - minutesFromIso(pv.time) : -1;
+      if (ago >= 0 && ago < 180) NC.text(x1 - 10, 92, String((int)ago) + " MIN AGO", NF_L12, C_FAINT, 'r', 1);
     }
+    if (n == 0) { NC.text(x0 + 10, 150, schedOk ? "No more sailings today" : "Waiting for data\xE2\x80\xA6", NF_M18, C_SOFT); continue; }
+    // the next one, big
+    NC.rrect(x0, 104, 372, 152, 10, C_SEL);
+    const Sailing& b0 = s[0];
+    uint16_t tc = b0.cancelled ? C_FAINT : C_TEXT;
+    int w = NC.text(x0 + 16, 196, hm(b0.time), NF_D112, tc);
+    NC.text(x0 + 24 + w, 150, isPM(b0.time) ? "PM" : "AM", NF_S24, tc);
+    if (b0.cancelled) NC.fill(x0 + 16, 160, w, 4, C_LATE);
+    String v = b0.vessel; v.toUpperCase();
+    NC.text(x0 + 18, 222, v, NF_S14, b0.cancelled ? C_FAINT : C_ACCENT, 'l', 1);
+    int dm = now >= 0 ? (int)(minutesFromIso(b0.time) - now) : -1;
+    String sub = b0.cancelled ? String("Cancelled") : dm < 0 ? String("") : dm == 0 ? String("Leaving now") : dm < 60 ? String("in ") + dm + " min" : String("in ") + dm / 60 + " h " + dm % 60 + " min";
+    NC.text(x0 + 18, 246, sub, NF_M18, b0.cancelled ? C_LATE : C_TEXT);
+    if (!b0.cancelled) {
+      int cw = NC.text(x1 - 16, 246, b0.cars < 0 ? String("\xE2\x80\x93") : String(b0.cars), NF_M18, C_TEXT, 'r');
+      NC.text(x1 - 22 - cw, 246, "CAR SPACES", NF_L12, C_DIM, 'r', 1);
+    }
+    // the two after
+    for (int i = 1; i < 3 && i < n; i++) {
+      int y = 272 + (i - 1) * 52;
+      uint16_t c2 = s[i].cancelled ? C_FAINT : C_TEXT;
+      String t = isPM(s[i].time) != isPM(b0.time) ? hmAP(s[i].time) : hm(s[i].time);
+      int tw2 = NC.text(x0 + 14, y + 34, t, NF_D40, c2);
+      if (s[i].cancelled) NC.fill(x0 + 14, y + 20, tw2, 3, C_FAINT);
+      String v2 = s[i].vessel; v2.toUpperCase();
+      NC.text(x0 + 30 + max(tw2, 96), y + 30, v2, NF_L12, C_DIM, 'l', 1);
+      NC.text(x1 - 14, y + 31, carsTxt(s[i]), s[i].cancelled ? NF_S14 : NF_R16, s[i].cancelled ? C_LATE : C_DIM, 'r');
+    }
+    if (n == 1) NC.text(x0 + 14, 306, "Last sailing today", NF_M18, C_DIM);
+    else if (n == 2) NC.text(x0 + 14, 358, "Last sailing today", NF_R16, C_FAINT);
   }
   NC.hline(0, 800, 380, C_RULE);
   int x = 20 + label(20, 412, "ROUTE") + 14;
@@ -1024,7 +1083,7 @@ static int qrN(const String& text, int x, int y, int maxPx) {
 static void drawManagerN() {
   header("PAGES");
   NC.vline(550, HDR_H, TAB_Y, C_RULE);
-  for (int i = 0; i < NPG; i++) {
+  for (int i = 0; i < NPG_LIVE; i++) {
     int pg = pgOrder[i], y = HDR_H + 10 + i * 34; bool cur = i == mgrCursor, on = pageOn(pg);
     if (cur) { NC.rrect(14, y, 522, 31, 6, mgrGrab ? C_LATE : C_ACCENT); NC.rrect(15, y + 1, 520, 29, 5, C_SEL); }
     NC.rrect(26, y + 5, 38, 21, 10, on ? C_ACCENT : C_RULE); NC.disc(on ? 54 : 36, y + 15.5f, 7.5f, on ? C_BAR : C_FAINT);
@@ -1034,16 +1093,17 @@ static void drawManagerN() {
     hit(14, y, 522, 32, HA_ROW0 + i);
   }
   const int CX = 675;
-  labelC(CX, 66, "SETTINGS ON YOUR PHONE", C_DIM, 'm');
+  labelC(CX, 66, "CHANGE SETTINGS", C_DIM, 'm');                  // wording: Mat, 2026-12-18
   if (WiFi.status() == WL_CONNECTED) {
-    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 70, 80, 140);
-    int y = 80 + qw;
-    NC.text(CX, y + 22, "Same WiFi, then scan", NF_R13, C_DIM, 'm');
-    NC.text(CX, y + 46, slugName(cfgName, true) + ".local", NF_S17, C_TEXT, 'm');
-    NC.text(CX, y + 66, WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
-    NC.text(CX, y + 98, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
-    if (battPct >= 0) NC.text(CX, y + 122, String("Battery ") + battPct + "%", NF_R13, C_DIM, 'm');
-  } else NC.text(CX, 140, "No WiFi", NF_M18, C_SOFT, 'm');
+    int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, CX - 64, 78, 128);
+    int y = 78 + qw;
+    NC.text(CX, y + 20, "Scan with your phone's camera", NF_R13, C_TEXT, 'm');
+    NC.text(CX, y + 38, "Phone must be on the same Wi-Fi", NF_R13, C_DIM, 'm');
+    NC.text(CX, y + 64, String("Or type ") + slugName(cfgName, true) + ".local", NF_S17, C_TEXT, 'm');
+    NC.text(CX, y + 84, String("or ") + WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
+    NC.text(CX, y + 114, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
+    if (battPct >= 0) NC.text(CX, y + 136, String("Battery ") + battPct + "%", NF_R13, C_DIM, 'm');
+  } else NC.text(CX, 140, "No Wi-Fi", NF_M18, C_SOFT, 'm');
   NC.text(CX, 420, "Two fingers 5 s: WiFi setup", NF_R13, C_FAINT, 'm');
 }
 
@@ -1062,12 +1122,46 @@ static void bottomBar(const char* left, const String& right) {
   NC.rrect(6, TAB_Y + 5, 220, 36, 18, C_CHIP); NC.text(116, TAB_Y + 28, left, NF_L12, C_TEXT, 'm', 1);
   NC.text(786, TAB_Y + 28, right, NF_R13, C_FAINT, 'r');
 }
+
+// ---------- splash and welcome (mockups, 2026-12-18) ----------
+static void ferryIconN(float cx, float cy, float s, uint16_t c) {
+  float L = 150 * s, H = 20 * s, x0 = cx - L / 2;
+  float hx[4] = {x0, x0 + L, x0 + L - 12 * s, x0 + 12 * s}, hy[4] = {cy, cy, cy + H, cy + H};
+  NC.poly(hx, hy, 4, c);
+  NC.rrect(x0 + 18 * s, cy - 14 * s, L - 36 * s, 15 * s, 2 * s, c);
+  NC.rrect(x0 + 32 * s, cy - 28 * s, L - 64 * s, 15 * s, 2 * s, c);
+  for (int i = 0; i < 7; i++) NC.rrect(x0 + 38 * s + i * 11 * s, cy - 24 * s, 6 * s, 5 * s, 1, C_BG);
+  NC.rrect(cx - 14 * s, cy - 40 * s, 28 * s, 13 * s, 2 * s, c);
+  NC.rrect(cx - 3 * s, cy - 52 * s, 6 * s, 13 * s, 1, c);
+  for (int k = 0; k < 3; k++) for (float x = x0 - 24; x < x0 + L + 24; x += 2)
+    NC.line(x, cy + H + 9 * s + k * 8 * s + 3 * sinf((x + k * 9) * 0.09f), x + 2, cy + H + 9 * s + k * 8 * s + 3 * sinf((x + 2 + k * 9) * 0.09f), 2.0f, k ? C_EDGE : C_RAIN);
+}
+static void drawSplashN() {
+  NC.clear(C_BG);
+  ferryIconN(400, 200, 1.6f, C_ACCENT);
+  NC.text(400, 320, "Next Boat", NF_D40, C_TEXT, 'm');
+  NC.text(400, 360, "FERRIES  \xC2\xB7  WEATHER  \xC2\xB7  YOUR DAY", NF_L12, C_DIM, 'm', 2);
+  NC.text(400, 452, String("Version ") + FW_VERSION, NF_R13, C_FAINT, 'm');
+}
+static void drawWelcomeN() {
+  header("WELCOME  \xC2\xB7  STEP 1 OF 3");
+  NC.text(28, 104, "Hello.", NF_D40, C_TEXT);
+  NC.text(28, 138, "This device shows the next ferry, the weather", NF_M18, C_SOFT);
+  NC.text(28, 162, "and your day at a glance.", NF_M18, C_SOFT);
+  ferryIconN(640, 112, 0.9f, C_ACCENT);
+  NC.hline(28, 772, 192, C_RULE);
+  labelC(28, 214, "SETUP TAKES ABOUT 3 MINUTES. YOU\xE2\x80\x99LL NEED:", C_DIM, 'l');
+  const char* need[3] = {"Your phone", "Your Wi-Fi password (2.4 GHz Wi-Fi)", "A free WSDOT ferry key \xE2\x80\x94 the setup page links to it"};
+  for (int i = 0; i < 3; i++) { NC.disc(40, 250 + i * 44 - 6, 5, C_ACCENT); NC.text(58, 250 + i * 44, need[i], NF_M18, C_TEXT); }
+  bottomBar("LATER (LEFT HALF)", "");
+  NC.rrect(574, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(684, TAB_Y + 28, "START (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
+}
 static void drawSetupN() {
-  header("SET UP THIS DISPLAY");
+  header("SET UP THIS DISPLAY  \xC2\xB7  STEP 2 OF 3");
   NC.vline(500, HDR_H, TAB_Y, C_RULE);
   NC.text(28, 84, "Let\xE2\x80\x99s get it on your WiFi.", NF_S24, C_TEXT);
-  stepN(28, 106, "1", "Scan the code", String("Your phone joins ") + setupSsid + ", password " + setupPass + ".");
-  stepN(28, 180, "2", "The setup page opens", "If it doesn\xE2\x80\x99t, open a browser and go to 192.168.4.1.");
+  stepN(28, 106, "1", "Scan with your phone\xE2\x80\x99s camera", String("It connects your phone to the display (") + setupSsid + ", password " + setupPass + ").");   // wording: Mat, 2026-12-18
+  stepN(28, 180, "2", "Setup opens on your phone", "If it doesn\xE2\x80\x99t, open a browser and go to 192.168.4.1.");
   stepN(28, 254, "3", "Pick your home WiFi and save", "The display restarts and shows the ferries.");
   if (setupMsg.length()) { NC.rrect(28, 330, 450, 92, 8, C_CHIP); wrapLines(setupMsg, NF_R16, 44, 358, 418, 22, C_LATE2, 3); }
   int qw = qrN(wifiQR(setupSsid, setupPass), 540, 66, 230);
@@ -1076,7 +1170,7 @@ static void drawSetupN() {
 }
 static void drawDoneN() {
   String nm = cfgName; nm.toUpperCase();
-  header(nm + "  \xC2\xB7  CONNECTED");
+  header(nm + "  \xC2\xB7  CONNECTED  \xC2\xB7  STEP 3 OF 3");
   NC.text(28, 96, "All set.", NF_D40, C_TEXT);
   int y = 150;
   auto row = [&](bool ok, const String& s) {
@@ -1089,8 +1183,10 @@ static void drawDoneN() {
   row(doneGeoOk, doneGeoOk ? String("Weather for ") + cfgPlace : String("Town not found, using the last one"));
   row(cfgIcal.length() > 0, cfgIcal.length() ? String("Calendar link saved") : String("Calendar not set"));
   int qw = qrN(String("http://") + WiFi.localIP().toString() + "/?pin=" + cfgPin, 560, 60, 180);
-  NC.text(560 + qw / 2, 60 + qw + 24, "SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
-  NC.text(560 + qw / 2, 60 + qw + 48, slugName(cfgName, true) + ".local  \xC2\xB7  PIN " + cfgPin, NF_S14, C_TEXT, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 24, "TO CHANGE SETTINGS LATER", NF_L12, C_DIM, 'm', 1);
+  NC.text(560 + qw / 2, 60 + qw + 46, String("Scan this, or go to ") + slugName(cfgName, true) + ".local", NF_R13, C_TEXT, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 64, String("or ") + WiFi.localIP().toString(), NF_R13, C_DIM, 'm');
+  NC.text(560 + qw / 2, 60 + qw + 94, String("PIN ") + cfgPin, NF_S24, C_TEXT, 'm', 2);
   NC.fill(0, TAB_Y, 800, 480 - TAB_Y, C_BAR); NC.hline(0, 800, TAB_Y, C_RULE);
   NC.text(20, TAB_Y + 28, "Starting in 30 s", NF_R13, C_FAINT);
   NC.rrect(574, TAB_Y + 5, 220, 36, 18, C_ACCENT); NC.text(684, TAB_Y + 28, "GO NOW (RIGHT HALF)", NF_L12, C_BAR, 'm', 1);
@@ -1107,6 +1203,8 @@ bool nativeRender(void (*fn)()) {
   void (*body)() = nullptr; bool tabs = false, mgr = false;
   if (fn == drawPageManager) { body = drawManagerN; mgr = true; }
   else if (fn == drawSetupScreen) body = drawSetupN;
+  else if (fn == drawSplashA) body = drawSplashN;
+  else if (fn == drawWelcomeA) body = drawWelcomeN;
   else if (fn == drawDoneScreen) body = drawDoneN;
   else if (fn == drawUpdateScreen) body = drawUpdateN;
   else if (fn == drawRadarA) { body = drawRainN; tabs = true; }
@@ -1414,6 +1512,8 @@ void nativeDraw(int pg) {
   }
   NC.noClip(); tabBar();
   if (pg == 0 && boatCard >= 0 && boatCard < NVESSELS) drawBoatCard(boatCard);
+  if (wifiWarnOn) drawWifiWarnN();
+  else if (updPromptShown()) drawUpdPromptN();
   nativePush();
 }
 #endif
